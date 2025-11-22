@@ -28,7 +28,7 @@ interface User {
   email: string;
   phone: string;
   password: string;
-  role: 'admin' | 'operator' | 'customer';
+  role: 'admin' | 'operator' | 'customer'| 'gestionnaire'| 'superadmin';
   status: 'active' | 'inactive' | 'suspended';
   walletBalance: number;
   registrationDate: Date;
@@ -329,6 +329,34 @@ private baseUrl = API_CONFIG.BASE_URL;
         totalSpent: 0
       },
       {
+        id: 'user-4',
+        name: 'gestionnaire ',
+        email: 'gestionnaire@smartparking.com',
+        phone: '1234567890',
+        password: 'gestionnaire123',
+        role: 'gestionnaire',
+        status: 'active',
+        walletBalance: 0,
+        registrationDate: new Date('2024-01-01'),
+        lastLogin: new Date(),
+        totalSessions: 0,
+        totalSpent: 0
+      },
+      {
+        id: 'user-5',
+        name: 'superadmin ',
+        email: 'superadmin@smartparking.com',
+        phone: '1234567890',
+        password: 'superadmin123',
+        role: 'superadmin',
+        status: 'active',
+        walletBalance: 0,
+        registrationDate: new Date('2024-01-01'),
+        lastLogin: new Date(),
+        totalSessions: 0,
+        totalSpent: 0
+      },
+      {
         id: 'user-2',
         name: 'Client Test',
         email: 'client@test.com',
@@ -450,10 +478,14 @@ const Users: React.FC = () => {
     switch (role) {
       case 'admin':
         return 'bg-red-100 text-red-800';
+      case 'superadmin':
+        return 'bg-red-100 text-red-800';
       case 'operator':
         return 'bg-blue-100 text-blue-800';
       case 'customer':
         return 'bg-green-100 text-green-800';
+      case 'gestionnaire':
+        return 'bg-yellow-100 text-yellow-800';  
       default:
         return 'bg-gray-100 text-gray-800';
     }
@@ -846,7 +878,9 @@ const Users: React.FC = () => {
               <option value="all">Tous les rôles</option>
               <option value="admin">Administrateur</option>
               <option value="operator">Opérateur</option>
+              <option value="superadmin">superadmin</option>
               <option value="customer">Client</option>
+              <option value="gestionnaire">gestionnaire</option>
             </select>
             <select
               value={statusFilter}
@@ -1028,8 +1062,11 @@ const Users: React.FC = () => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               >
                 <option value="customer">Client</option>
+                <option value="superadmin">superadmin</option>
                 <option value="operator">Opérateur</option>
                 <option value="admin">Administrateur</option>
+                <option value="gestionnaire">gestionnaire</option>
+
               </select>
             </div>
             <div className="flex mt-6 space-x-3">

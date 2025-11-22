@@ -62,14 +62,20 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       
       // Redirection basée sur le rôle de l'utilisateur
       switch (data.user.role) {
+        case 'superadmin':
+          navigate("/superAdminDashboard");
+          break;
         case 'admin':
           navigate("/dashboard");
           break;
         case 'operator':
-          navigate("/sessions");
+          navigate("/operatorEntry");
           break;
         case 'customer':
           navigate("/parking");
+          break;
+        case 'gestionnaire':
+          navigate("/history");
           break;
         default:
           navigate("/parking");
@@ -88,7 +94,11 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     switch (role) {
       case 'admin':
         return { email: 'admin@smartparking.com', password: 'admin123' };
-      case 'operator':
+      case 'superadmin':
+        return { email: 'superadmin@smartparking.com', password: 'superadmin123' };
+      case 'gestionnaire':
+        return { email: 'gestionnaire@smartparking.com', password: 'gestionnaire123' };
+        case 'operator':
         return { email: 'operator@smartparking.com', password: 'operator123' };
       case 'customer':
         return { email: 'customer@smartparking.com', password: 'customer123' };
@@ -203,7 +213,59 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               Utiliser identifiants Opérateur
             </button>
           </div>
-
+{/* Carte gestionnaire */}
+          <div className="p-6 border-2 border-blue-200 shadow-2xl bg-white/95 backdrop-blur-lg rounded-3xl">
+            <div className="mb-4 text-center">
+              <div className="inline-flex items-center justify-center w-12 h-12 mb-2 bg-blue-100 rounded-lg">
+                <UserCog className="w-6 h-6 text-blue-600" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-800">gestionnaire</h3>
+              <p className="text-sm text-slate-600">Gestion opérationnelle</p>
+            </div>
+            <ul className="mb-4 space-y-2 text-sm text-slate-600">
+              <li className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                Rapports et statistiques
+              </li>
+                        
+              <li className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-red-500 rounded-full"></div>
+                tout autre fonctionnalité spécifique
+              </li>
+              
+            </ul>
+            <button
+              onClick={() => fillCredentials('gestionnaire')}
+              className="w-full py-2 text-sm font-medium text-white transition-colors bg-blue-600 rounded-lg hover:bg-blue-700"
+            >
+              Utiliser identifiants gestionnaire
+            </button>
+          </div>
+          {/* Carte superadmin */}
+          <div className="p-6 border-2 border-blue-200 shadow-2xl bg-white/95 backdrop-blur-lg rounded-3xl">
+            <div className="mb-4 text-center">
+              <div className="inline-flex items-center justify-center w-12 h-12 mb-2 bg-blue-100 rounded-lg">
+                <UserCog className="w-6 h-6 text-blue-600" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-800">superadmin</h3>
+              <p className="text-sm text-slate-600">Gestion des Parkings</p>
+            </div>
+            <ul className="mb-4 space-y-2 text-sm text-slate-600">
+              <li className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                Toutes les fonctionnalites sont autorisees
+              </li>
+                        
+          
+              
+            </ul>
+            <button
+              onClick={() => fillCredentials('superadmin')}
+              className="w-full py-2 text-sm font-medium text-white transition-colors bg-blue-600 rounded-lg hover:bg-blue-700"
+            >
+              Utiliser identifiants superadmin
+            </button>
+          </div>
           {/* Carte Client */}
           <div className="p-6 border-2 border-green-200 shadow-2xl bg-white/95 backdrop-blur-lg rounded-3xl">
             <div className="mb-4 text-center">

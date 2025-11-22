@@ -12,9 +12,14 @@ const PORT = process.env.MONGO_PORT || 3002;
 // Middleware
 app.use(cors());
 app.use(express.json());
+let parkings = [];
 
+let testUsers = [
+  { _id: "u1", email:"gest@gmail.com", role:"gestionnaire" },
+  { _id: "admin1", email:"super@admin.com", role:"superadmin" }
+];
 // Configuration MongoDB
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://samhkaroui_db_user:44605775@parking.rgvpb46.mongodb.net/?appName=parking';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://smartadmin:monmotdepasse123@smartparkingcluster.4cvqopu.mongodb.net/?appName=SmartParkingCluster';
 let client;
 let db;
 let isMongoConnected = false;
@@ -27,6 +32,37 @@ const fallbackUsers = [
     email: 'admin@smartparking.com',
     password: 'admin123',
     role: 'admin',
+    status: 'active',
+    walletBalance: 0,
+    registrationDate: new Date(),
+    lastLogin: null,
+    totalSessions: 0,
+    totalSpent: 0,
+    phone: '1234567890',
+    createdAt: new Date(),
+    updatedAt: new Date()
+  },
+  {
+    _id: 'admin-001',
+    name: 'Administrateur generale',
+    email: 'superadmin@smartparking.com',
+    password: 'superadmin123',
+    role: 'admin',
+    status: 'active',
+    walletBalance: 0,
+    registrationDate: new Date(),
+    lastLogin: null,
+    totalSessions: 0,
+    totalSpent: 0,
+    phone: '1234567890',
+    createdAt: new Date(),
+    updatedAt: new Date()
+  },
+  {_id: 'gestionnaire-001',
+    name: 'gestionnaire Parking',
+    email: 'gestionnaire@smartparking.com',
+    password: 'gestionnaire123',
+    role: 'gestionnaire',
     status: 'active',
     walletBalance: 0,
     registrationDate: new Date(),
@@ -70,6 +106,18 @@ const fallbackUsers = [
     updatedAt: new Date()
   }
 ];
+// SuperAdmin à ajouter automatiquement dans MongoDB
+const superAdminData = {
+  name: "Super Administrateur",
+  email: "superadmin@smartparking.com",
+  password: "superadmin123",
+  role: "superadmin",
+  status: "active",
+  walletBalance: 0,
+  phone: "000000000",
+  createdAt: new Date(),
+  updatedAt: new Date()
+};
 
 const fallbackParkingSpaces = [
   { _id: 1, number: "A001", zone: "A", type: "voiture", vehicleType: "voiture", status: "libre", createdAt: new Date(), updatedAt: new Date() },
@@ -97,7 +145,7 @@ async function connectDB() {
     });
     
     await client.connect();
-    db = client.db('smartparking');
+    db = client.db('SmartParkingCluster');
     isMongoConnected = true;
     
     // Gérer les événements de connexion
@@ -124,7 +172,8 @@ async function connectDB() {
       await db.collection('payments').createIndex({ paymentTime: -1 });
       await db.collection('transactions').createIndex({ userId: 1, timestamp: -1 });
       await db.collection('notifications').createIndex({ userId: 1, timestamp: -1 });
-      
+      await db.collection('parkings').createIndex({ userId: 1, timestamp: -1 });
+
       console.log('✅ Index MongoDB créés');
     } catch (indexError) {
       console.warn('⚠️ Erreur création index (non critique):', indexError.message);
@@ -147,8 +196,18 @@ async function initializeData() {
   if (!isMongoConnected) return;
   
   try {
-    // Initialiser les utilisateurs
     const usersCollection = db.collection('users');
+
+    // Vérifier si un superadmin existe
+    const superAdminExists = await usersCollection.findOne({ role: "superadmin" });
+
+    // Si aucun superadmin → le créer
+    if (!superAdminExists) {
+      await usersCollection.insertOne(superAdminData);
+      console.log("🚀 SuperAdmin créé avec succès !");
+    }
+
+    // Initialiser les utilisateurs de démo
     const usersCount = await usersCollection.countDocuments();
     if (usersCount === 0) {
       await usersCollection.insertMany(fallbackUsers);
@@ -190,8 +249,174 @@ async function safeMongoOperation(operation, fallbackValue = null) {
     return fallbackValue;
   }
 }
+app.post('/api/parkings', async (req, res) => {
+  try {
+    const { token } = req.headers;
+
+    if (!token) {
+      return res.status(401).json({ error: "Token manquant" });
+    }
+
+    let decoded;
+    try {
+      decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
+    } catch (err) {
+      return res.status(401).json({ error: "Token invalide" });
+    }
+
+    if (decoded.role !== "superadmin") {
+      return res.status(403).json({ error: "Accès refusé" });
+    }
+
+    const { name, address, managerId } = req.body;
+
+    if (!name || !address || !managerId) {
+      return res.status(400).json({ error: "Champs manquants" });
+    }
+
+    // ===============================
+    // 🔥 CAS 1 : FALLBACK (pas MongoDB)
+    // ===============================
+    if (!isMongoConnected) {
+      const manager = fallbackUsers.find(
+        (u) => u._id === managerId && u.role === "gestionnaire"
+      );
+
+      if (!manager) {
+        return res.status(400).json({ error: "Gestionnaire introuvable" });
+      }
+
+      const newParking = {
+        _id: "parking-" + (parkings.length + 1),
+        name,
+        address,
+        managerId,
+        createdBy: decoded.userId,
+        createdAt: new Date(),
+      };
+
+      parkings.push(newParking);
+
+      return res.status(201).json({
+        success: true,
+        parking: newParking
+      });
+    }
+
+    // ===============================
+    // 🔥 CAS 2 : MongoDB connecté
+    // ===============================
+    const usersCollection = db.collection('users');
+    const parkingsCollection = db.collection('parkings');
+
+    let manager;
+
+    // ⚠️ Vérifier si c'est un ObjectId valide
+    if (ObjectId.isValid(managerId)) {
+      manager = await usersCollection.findOne({
+        _id: new ObjectId(managerId),
+        role: "gestionnaire",
+      });
+    } else {
+      // Sinon -> fallback pour les ID textuels
+      manager = await usersCollection.findOne({
+        _id: managerId,
+        role: "gestionnaire",
+      });
+    }
+
+    if (!manager) {
+      return res.status(400).json({ error: "Gestionnaire introuvable" });
+    }
+
+    const newParking = {
+      name,
+      address,
+      managerId,
+      createdBy: decoded.userId,
+      createdAt: new Date(),
+    };
+
+    const result = await parkingsCollection.insertOne(newParking);
+
+    return res.status(201).json({
+      success: true,
+      parking: { _id: result.insertedId, ...newParking }
+    });
+
+  } catch (err) {
+    console.error("Erreur création parking:", err);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+app.get('/api/parkings', async (req, res) => {
+  try {
+    if (!isMongoConnected) {
+      return res.status(200).json({ success: true, data: parkings });
+    }
+
+    const parkingsCollection = db.collection('parkings');
+    const data = await parkingsCollection.find({}).toArray();
+
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    console.error("Erreur liste parkings:", err);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+
+app.get('/api/parkings/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isMongoConnected) {
+      const parking = parkings.find(p => p._id === id);
+
+      if (!parking) {
+        return res.status(404).json({ error: "Parking introuvable" });
+      }
+
+      return res.status(200).json({ success: true, data: parking });
+    }
+
+    const parkingsCollection = db.collection('parkings');
+
+    let parking;
+
+    if (ObjectId.isValid(id)) {
+      parking = await parkingsCollection.findOne({ _id: new ObjectId(id) });
+    } else {
+      parking = await parkingsCollection.findOne({ _id: id });
+    }
+
+    if (!parking) {
+      return res.status(404).json({ error: "Parking introuvable" });
+    }
+
+    res.status(200).json({ success: true, data: parking });
+  } catch (err) {
+    console.error("Erreur détail parking:", err);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+
 
 // ==================== ROUTES AUTHENTIFICATION ====================
+app.get('/api/users/gestionnaires', requireDB, async (req, res) => {
+  try {
+    const usersCollection = db.collection('users');
+
+    const gestionnaires = await usersCollection
+      .find({ role: "gestionnaire" })
+      .toArray();
+
+    res.json({ users: gestionnaires });
+  } catch (error) {
+    console.error("Erreur chargement gestionnaires:", error);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+
 
 app.post('/api/auth/login', async (req, res) => {
   try {
@@ -625,6 +850,38 @@ app.post('/api/transactions', requireDB, async (req, res) => {
     });
   }
 });
+app.post('/api/parking/operator-entry', async (req, res) => {
+  try {
+    const { plate, vehicleType, spotId, operatorCode } = req.body;
+
+    // Vérifier que la place existe et est libre
+    const spot = await ParkingSpot.findById(spotId);
+    if (!spot || spot.isOccupied) {
+      return res.status(400).json({ error: 'Place non disponible' });
+    }
+
+    // Enregistrer véhicule
+    const entry = new ParkingHistory({
+      plate,
+      vehicleType,
+      spot: spotId,
+      operatorCode,
+      entryTime: new Date(),
+      manual: true,
+    });
+    await entry.save();
+
+    // Marquer la place comme occupée
+    spot.isOccupied = true;
+    spot.currentPlate = plate;
+    await spot.save();
+
+    return res.json({ message: "Véhicule enregistré manuellement", session: entry });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 
 // ==================== ROUTES NOTIFICATIONS ====================
 
@@ -1005,6 +1262,43 @@ app.post('/api/payments', requireDB, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+app.post('/api/operator-entry', async (req, res) => {
+  try {
+    const { plate, vehicleType, spotNumber, operatorCode } = req.body;
+    
+    const spacesCollection = db.collection('parkingSpaces');
+    const sessionsCollection = db.collection('sessions');
+
+    // Vérifier la disponibilité
+    const spot = await spacesCollection.findOne({ number: spotNumber });
+    if (!spot || spot.status !== 'libre') {
+      return res.status(400).json({ error: 'Place non disponible' });
+    }
+
+    // Enregistrer la session
+    const entry = {
+      plate,
+      vehicleType,
+      spotNumber,
+      operatorCode,
+      entryTime: new Date(),
+      manual: true,
+      status: 'active'
+    };
+    await sessionsCollection.insertOne(entry);
+
+    // Mettre à jour la place
+    await spacesCollection.updateOne(
+      { number: spotNumber },
+      { $set: { status: 'occupé', currentPlate: plate, updatedAt: new Date() } }
+    );
+
+    res.json({ message: "Véhicule enregistré manuellement" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 
 app.get('/api/payments/reports', requireDB, async (req, res) => {
   try {
@@ -1484,6 +1778,10 @@ async function startServer() {
       console.log(`\n🔑 Comptes de démonstration:`);
       console.log(`   Admin: admin@smartparking.com / admin123`);
       console.log(`   Opérateur: operator@smartparking.com / operator123`);
+      console.log(`   superadmin: superadmin@smartparking.com / superadmin123`);
+
+      console.log(`   gestionnaire: gestionnaire@smartparking.com / gestionnaire123`);
+
       console.log(`   Client: customer@smartparking.com / customer123`);
     });
   } catch (error) {

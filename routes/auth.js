@@ -1,18 +1,18 @@
-// backend/routes/auth.js
 const express = require('express');
 const User = require('../models/User');
+const bcrypt = require('bcryptjs'); // Utilisé uniquement si tu stockes tes mots de passe hashés
 const router = express.Router();
 
-// Route de connexion simple
+/**
+ * 🔐 Route login (connexion utilisateur)
+ */
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-
     console.log('Tentative de connexion:', email);
 
-    // Vérifier si l'utilisateur existe
+    // Vérifier existence utilisateur
     const user = await User.findOne({ email });
-    
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -20,15 +20,16 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Vérifier le statut
+    // Vérifier si compte actif
     if (user.status !== 'active') {
-      return res.status(401).json({
+      return res.status(403).json({
         success: false,
         message: 'Compte désactivé'
       });
     }
 
-    // Vérifier le mot de passe (simple comparaison)
+    // Vérification du mot de passe
+    // Si mots de passe en clair :
     if (user.password !== password) {
       return res.status(401).json({
         success: false,
@@ -36,46 +37,46 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Connexion réussie
-    res.json({
+    // Si tu veux utiliser bcrypt (mots de passe hashés), remplace la condition par :
+    // const isMatch = await bcrypt.compare(password, user.password);
+    // if (!isMatch) { ... }
+
+    // Connexion OK
+    return res.json({
       success: true,
-      message: 'Connexion réussie!',
+      message: 'Connexion réussie !',
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role // opérateur, gestionnaire, admin, etc.
       }
     });
 
   } catch (error) {
     console.error('Erreur login:', error);
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: 'Erreur serveur'
     });
   }
 });
 
-// Route pour vérifier si un utilisateur existe
+/**
+ * 🔍 Vérifier si un utilisateur existe déjà
+ */
 router.post('/check-user', async (req, res) => {
   try {
     const { email } = req.body;
-    
     const user = await User.findOne({ email });
-    
-    if (user) {
-      res.json({
-        exists: true,
-        name: user.name
-      });
-    } else {
-      res.json({
-        exists: false
-      });
-    }
+
+    return res.json({
+      exists: !!user,
+      name: user?.name
+    });
   } catch (error) {
-    res.status(500).json({ error: 'Erreur serveur' });
+    console.error('Erreur check-user:', error);
+    return res.status(500).json({ error: 'Erreur serveur' });
   }
 });
 

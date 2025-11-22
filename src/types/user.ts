@@ -5,7 +5,7 @@ export interface User {
   email: string;
   phone: string;
   password: string;
-  role: 'admin' | 'operator' | 'customer';
+  role: 'admin' | 'operator' | 'customer'|'gestionnaire'|'superadmin';
   status: 'active' | 'inactive' | 'suspended';
   walletBalance: number;
   registrationDate: Date;

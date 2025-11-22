@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ParkingSpace, ParkingConfig, ParkingSession } from '../types/parking';
-import { Car, Truck, Bike, AlertCircle, RefreshCw, Clock, User } from 'lucide-react';
+import { Car, Truck, Bike, AlertCircle, RefreshCw, User } from 'lucide-react';
 import { buildApiUrl, API_CONFIG } from '../config/api';
 
 const ParkingMap: React.FC = () => {
@@ -14,46 +14,39 @@ const ParkingMap: React.FC = () => {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
-  
+
   // États pour la réservation
   const [showReservationModal, setShowReservationModal] = useState(false);
-  const [reservationData, setReservationData] = useState({
-    plate: '',
-  });
+  const [reservationData, setReservationData] = useState({ plate: '' });
 
-  // Service API pour MongoDB
+  // --- Service API ---
   const ApiService = {
-    // Parking Spaces
     async getParkingSpaces(): Promise<ParkingSpace[]> {
       const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.SPACES));
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}: ${response.statusText}`);
-      }
+      if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
       return await response.json();
     },
 
-    async updateParkingSpace(spaceNumber: string, updates: any): Promise<void> {
-      const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.SPACE_BY_NUMBER(spaceNumber)), {
+    async updateParkingSpaceByNumber(spaceNumber: string, updates: any): Promise<void> {
+      const res = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.SPACE_BY_NUMBER(spaceNumber)));
+      if (!res.ok) throw new Error(`Place ${spaceNumber} introuvable`);
+      const space = await res.json();
+
+      const updateRes = await fetch(buildApiUrl(`${API_CONFIG.ENDPOINTS.PARKING.SPACES}/${space._id}`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates)
       });
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
+      if (!updateRes.ok) throw new Error(`Erreur mise à jour place ${spaceNumber}`);
     },
 
-    // Sessions
     async getActiveSessions(): Promise<ParkingSession[]> {
       const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.SESSIONS.ACTIVE));
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
       const data = await response.json();
       return data.sessions || [];
     },
 
-    // Réservations
     async reserveSpace(spaceNumber: string, plate: string, vehicleType: string): Promise<void> {
       const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.RESERVE), {
         method: 'POST',
@@ -72,129 +65,47 @@ const ParkingMap: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ spaceNumber })
       });
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
     },
 
     async setOutOfService(spaceNumber: string): Promise<void> {
-      const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.OUT_OF_SERVICE), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spaceNumber })
-      });
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
+      await ApiService.updateParkingSpaceByNumber(spaceNumber, { status: 'hors-service' });
     },
 
     async setInService(spaceNumber: string): Promise<void> {
-      const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.IN_SERVICE), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spaceNumber })
-      });
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
-    },
-
-    async occupySpace(spaceNumber: string, sessionId: string, plate: string, vehicleType: string): Promise<void> {
-      const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.OCCUPY), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spaceNumber, sessionId, plate, vehicleType })
-      });
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
-    },
-
-    async freeSpace(spaceNumber: string, sessionId: string): Promise<void> {
-      const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.FREE), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spaceNumber, sessionId })
-      });
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
+      await ApiService.updateParkingSpaceByNumber(spaceNumber, { status: 'libre' });
     },
 
     async cleanupExpiredReservations(): Promise<void> {
-      const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.CLEANUP_EXPIRED), {
-        method: 'POST'
-      });
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
+      const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.CLEANUP_EXPIRED), { method: 'POST' });
+      if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
     },
 
-    // Configuration - Récupérer les settings complets
     async getParkingConfig(): Promise<ParkingConfig> {
       const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.SETTINGS.BASE));
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
       const data = await response.json();
       return data.config;
     },
 
-    // Générer les places avec le totalSpaces de la configuration
     async generateParkingSpaces(totalSpaces: number): Promise<void> {
       const response = await fetch(buildApiUrl(API_CONFIG.ENDPOINTS.PARKING.GENERATE_SPACES), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ totalSpaces })
       });
-      if (!response.ok) {
-        throw new Error(`Erreur HTTP ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
     }
   };
 
-  // Charger la configuration depuis MongoDB
-  useEffect(() => {
-    loadParkingConfig();
-  }, []);
-
-  // Charger les places depuis MongoDB quand la config est prête
-  useEffect(() => {
-    if (parkingConfig) {
-      console.log('🔍 Début du chargement des places MongoDB...');
-      loadParkingSpaces();
-
-      // Rafraîchir toutes les 30 secondes
-      const interval = setInterval(loadParkingSpaces, 30000);
-      return () => clearInterval(interval);
-    }
-  }, [parkingConfig]);
-
-  // Charger les sessions actives
-  useEffect(() => {
-    loadActiveSessions();
-
-    // Rafraîchir toutes les 30 secondes
-    const interval = setInterval(loadActiveSessions, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Nettoyer les réservations expirées au chargement
-  useEffect(() => {
-    ApiService.cleanupExpiredReservations().catch(console.error);
-  }, []);
-
+  // --- Fonctions de chargement ---
   const loadParkingConfig = async () => {
     try {
-      console.log('🔧 Chargement de la configuration...');
       const config = await ApiService.getParkingConfig();
       setParkingConfig(config);
-      console.log('✅ Configuration chargée:', config);
-    } catch (error) {
-      console.error('❌ Erreur lors du chargement de la configuration:', error);
-      setError('Impossible de charger la configuration du parking');
-      // Configuration par défaut
-      const defaultConfig: ParkingConfig = {
+    } catch (err) {
+      console.error(err);
+      setParkingConfig({
         totalSpaces: 100,
         baseRate: 2.5,
         dynamicPricing: true,
@@ -207,35 +118,34 @@ const ParkingMap: React.FC = () => {
         apiPort: '',
         plateRecognition: true,
         anomalyDetection: true
-      };
-      setParkingConfig(defaultConfig);
+      });
     }
   };
 
   const loadParkingSpaces = async () => {
     try {
-      console.log('🔄 Chargement des places...');
+      setIsLoading(true);
       const spaces = await ApiService.getParkingSpaces();
-      
-      // Vérifier si le nombre de places correspond à la configuration
-      if (parkingConfig && spaces.length !== parkingConfig.totalSpaces) {
-        console.log(`🔄 Correction nécessaire: ${spaces.length} places vs ${parkingConfig.totalSpaces} configurées`);
+      const spacesWithStatus = spaces.map(space => {
+        const session = activeSessions.find(s => s.spaceNumber === space.number);
+        if (session) return { ...space, status: 'occupé' };
+        return space;
+      });
+
+      if (parkingConfig && spacesWithStatus.length !== parkingConfig.totalSpaces) {
         await ApiService.generateParkingSpaces(parkingConfig.totalSpaces);
-        // Recharger après génération
         const newSpaces = await ApiService.getParkingSpaces();
         setParkingSpaces(newSpaces);
-        console.log(`✅ ${newSpaces.length} places générées et chargées (basé sur config: ${parkingConfig.totalSpaces} places)`);
       } else {
-        setParkingSpaces(spaces);
-        console.log(`✅ ${spaces.length} places chargées (correspond à la configuration)`);
+        setParkingSpaces(spacesWithStatus);
       }
-      
+
       setLastUpdate(new Date().toLocaleTimeString('fr-FR'));
       setError(null);
-    } catch (error) {
-      console.error('❌ Erreur lors du chargement des places:', error);
-      setError('Impossible de charger les places de parking. Vérifiez que le serveur est démarré.');
+    } catch (err) {
+      console.error(err);
       setParkingSpaces([]);
+      setError('Erreur chargement des places');
     } finally {
       setIsLoading(false);
     }
@@ -243,262 +153,134 @@ const ParkingMap: React.FC = () => {
 
   const loadActiveSessions = async () => {
     try {
-      console.log('🔄 Chargement des sessions actives...');
       const sessions = await ApiService.getActiveSessions();
       setActiveSessions(sessions);
-      console.log(`✅ ${sessions.length} sessions actives chargées`);
-    } catch (error) {
-      console.error('❌ Erreur lors du chargement des sessions actives:', error);
+    } catch (err) {
+      console.error(err);
       setActiveSessions([]);
     }
   };
 
-  // Fonctions pour gérer les actions sur les places
+  const refreshData = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      await Promise.all([loadParkingConfig(), loadParkingSpaces(), loadActiveSessions()]);
+    } catch (err) {
+      console.error(err);
+      setError('Erreur lors de l’actualisation');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // --- Réservations ---
+  const openReservationModal = (space: ParkingSpace) => {
+    setSelectedSpace(space);
+    setShowReservationModal(true);
+    setReservationData({ plate: '' });
+  };
+
   const handleReserveSpace = async (spaceNumber: string) => {
     try {
       setActionLoading(spaceNumber);
-      
-      // Récupérer la place sélectionnée pour obtenir son type
       const space = parkingSpaces.find(s => s.number === spaceNumber);
-      if (!space) {
-        throw new Error('Place non trouvée');
-      }
+      if (!space) throw new Error('Place non trouvée');
 
-      await ApiService.reserveSpace(
-        spaceNumber, 
-        reservationData.plate, 
-        space.type
-      );
-      
-      console.log(`✅ Place ${spaceNumber} réservée avec succès pour ${reservationData.plate} (${space.type})`);
+      await ApiService.reserveSpace(spaceNumber, reservationData.plate, space.type);
+      await ApiService.updateParkingSpaceByNumber(spaceNumber, { status: 'réservé', reservation: { plate: reservationData.plate, vehicleType: space.type } });
+
       setSelectedSpace(null);
       setShowReservationModal(false);
       setReservationData({ plate: '' });
-      
-      // Recharger les places
       await loadParkingSpaces();
-    } catch (error) {
-      console.error(`❌ Erreur lors de la réservation de la place ${spaceNumber}:`, error);
-      setError(`Erreur: ${error instanceof Error ? error.message : 'Impossible de réserver la place'}`);
-    } finally {
-      setActionLoading(null);
-    }
+    } catch (err) { console.error(err); } finally { setActionLoading(null); }
   };
 
   const handleCancelReservation = async (spaceNumber: string) => {
     try {
       setActionLoading(spaceNumber);
       await ApiService.cancelReservation(spaceNumber);
-      console.log(`✅ Réservation annulée pour la place ${spaceNumber}`);
+      await ApiService.updateParkingSpaceByNumber(spaceNumber, { status: 'libre', reservation: null });
       setSelectedSpace(null);
-      
       await loadParkingSpaces();
-    } catch (error) {
-      console.error(`❌ Erreur lors de l'annulation de la réservation ${spaceNumber}:`, error);
-      setError(`Erreur: ${error instanceof Error ? error.message : 'Impossible d\'annuler la réservation'}`);
-    } finally {
-      setActionLoading(null);
-    }
+    } catch (err) { console.error(err); } finally { setActionLoading(null); }
   };
 
   const handleSetOutOfService = async (spaceNumber: string) => {
-    try {
-      setActionLoading(spaceNumber);
-      await ApiService.setOutOfService(spaceNumber);
-      console.log(`✅ Place ${spaceNumber} mise hors service`);
-      setSelectedSpace(null);
-      
-      await loadParkingSpaces();
-    } catch (error) {
-      console.error(`❌ Erreur lors de la mise hors service de la place ${spaceNumber}:`, error);
-      setError(`Erreur: ${error instanceof Error ? error.message : 'Impossible de mettre hors service'}`);
-    } finally {
-      setActionLoading(null);
-    }
+    try { setActionLoading(spaceNumber); await ApiService.setOutOfService(spaceNumber); setSelectedSpace(null); await loadParkingSpaces(); } 
+    catch (err) { console.error(err); } finally { setActionLoading(null); }
   };
 
   const handleSetInService = async (spaceNumber: string) => {
-    try {
-      setActionLoading(spaceNumber);
-      await ApiService.setInService(spaceNumber);
-      console.log(`✅ Place ${spaceNumber} remise en service`);
-      setSelectedSpace(null);
-      
-      await loadParkingSpaces();
-    } catch (error) {
-      console.error(`❌ Erreur lors de la remise en service de la place ${spaceNumber}:`, error);
-      setError(`Erreur: ${error instanceof Error ? error.message : 'Impossible de remettre en service'}`);
-    } finally {
-      setActionLoading(null);
-    }
+    try { setActionLoading(spaceNumber); await ApiService.setInService(spaceNumber); setSelectedSpace(null); await loadParkingSpaces(); } 
+    catch (err) { console.error(err); } finally { setActionLoading(null); }
   };
 
+  // --- Utilitaires ---
   const getSpaceColor = (space: ParkingSpace) => {
-    switch (space.status) {
-      case 'libre':
-        return 'bg-green-100 border-green-300 text-green-800 hover:bg-green-200';
-      case 'occupé':
-        return 'bg-red-100 border-red-300 text-red-800 hover:bg-red-200';
-      case 'réservé':
-        return 'bg-yellow-100 border-yellow-300 text-yellow-800 hover:bg-yellow-200';
-      case 'hors-service':
-        return 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-200';
-      default:
-        return 'bg-gray-100 border-gray-300 text-gray-800';
+    switch(space.status){
+      case 'libre': return 'bg-green-100 border-green-300 text-green-800 hover:bg-green-200';
+      case 'occupé': return 'bg-red-100 border-red-300 text-red-800 hover:bg-red-200';
+      case 'réservé': return 'bg-yellow-100 border-yellow-300 text-yellow-800 hover:bg-yellow-200';
+      case 'hors-service': return 'bg-gray-100 border-gray-300 text-gray-800 hover:bg-gray-200';
+      default: return 'bg-gray-100 border-gray-300 text-gray-800';
     }
   };
 
   const getSpaceIcon = (space: ParkingSpace) => {
-    switch (space.type) {
-      case 'camion':
-        return <Truck className="w-4 h-4" />;
-      case 'moto':
-        return <Bike className="w-4 h-4" />;
-      case 'voiture':
-      default:
-        return <Car className="w-4 h-4" />;
+    switch(space.type){
+      case 'camion': return <Truck className="w-4 h-4" />;
+      case 'moto': return <Bike className="w-4 h-4" />;
+      default: return <Car className="w-4 h-4" />;
     }
   };
 
   const getVehicleTypeColor = (vehicleType: string) => {
-    switch (vehicleType) {
-      case 'voiture':
-        return 'text-blue-600';
-      case 'camion':
-        return 'text-orange-600';
-      case 'moto':
-        return 'text-purple-600';
-      default:
-        return 'text-gray-600';
+    switch(vehicleType){
+      case 'voiture': return 'text-blue-600';
+      case 'camion': return 'text-orange-600';
+      case 'moto': return 'text-purple-600';
+      default: return 'text-gray-600';
     }
   };
 
-  const getSessionForSpace = (spaceNumber: string) => {
-    return activeSessions.find(session => session.spaceNumber === spaceNumber);
+  const getSessionForSpace = (spaceNumber: string) =>
+    activeSessions.find(session => session.spaceNumber === spaceNumber);
+
+  const organizeSpacesInGrid = (spaces: ParkingSpace[]) => {
+    const zones = ['A','B','C','D','E'];
+    return zones.map(zone => spaces.filter(space => space.zone === zone)).filter(z=>z.length>0);
   };
 
-  const filteredSpaces = parkingSpaces.filter(space => {
-    const statusMatch = filterStatus === 'all' || space.status === filterStatus;
-    const vehicleTypeMatch = filterVehicleType === 'all' || space.type === filterVehicleType;
-    return statusMatch && vehicleTypeMatch;
+  // --- Comptages pour filtres et résumés ---
+  const statusCounts: Record<string, number> = { 'libre': 0, 'occupé': 0, 'réservé': 0, 'hors-service': 0 };
+  const vehicleTypeCounts: Record<string, number> = { 'voiture':0, 'camion':0, 'moto':0 };
+  parkingSpaces.forEach(space => {
+    statusCounts[space.status] = (statusCounts[space.status] || 0) + 1;
+    vehicleTypeCounts[space.type] = (vehicleTypeCounts[space.type] || 0) + 1;
   });
 
-  const statusCounts = {
-    libre: parkingSpaces.filter(s => s.status === 'libre').length,
-    occupé: parkingSpaces.filter(s => s.status === 'occupé').length,
-    réservé: parkingSpaces.filter(s => s.status === 'réservé').length,
-    'hors-service': parkingSpaces.filter(s => s.status === 'hors-service').length,
-  };
-
-  const vehicleTypeCounts = {
-    voiture: parkingSpaces.filter(s => s.type === 'voiture').length,
-    camion: parkingSpaces.filter(s => s.type === 'camion').length,
-    moto: parkingSpaces.filter(s => s.type === 'moto').length,
-  };
-
-  const refreshData = async () => {
-    console.log('🔄 Actualisation manuelle...');
-    setIsLoading(true);
-    setError(null);
-    await Promise.all([
-      loadParkingConfig(),
-      loadParkingSpaces(),
-      loadActiveSessions()
-    ]);
-    setIsLoading(false);
-  };
-
-  const openReservationModal = (space: ParkingSpace) => {
-    setSelectedSpace(space);
-    setShowReservationModal(true);
-  };
-
-  // Fonction pour organiser les places en grille
-  const organizeSpacesInGrid = (spaces: ParkingSpace[]) => {
-    const zones = ['A', 'B', 'C', 'D', 'E'];
-    const organizedSpaces: ParkingSpace[][] = [];
-    
-    // Organiser par zone
-    zones.forEach(zone => {
-      const zoneSpaces = spaces.filter(space => space.zone === zone);
-      if (zoneSpaces.length > 0) {
-        organizedSpaces.push(zoneSpaces);
-      }
-    });
-    
-    return organizedSpaces;
-  };
-
+  const filteredSpaces = parkingSpaces.filter(space => 
+    (filterStatus === 'all' || space.status === filterStatus) &&
+    (filterVehicleType === 'all' || space.type === filterVehicleType)
+  );
   const organizedSpaces = organizeSpacesInGrid(filteredSpaces);
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="flex flex-col items-center space-y-4">
-          <RefreshCw className="w-8 h-8 text-blue-600 animate-spin" />
-          <div className="text-lg">Chargement du plan de parking...</div>
-          <div className="text-sm text-gray-500">Connexion à MongoDB...</div>
-        </div>
-      </div>
-    );
-  }
+  // --- Effets ---
+  useEffect(() => { loadParkingConfig(); }, []);
+  useEffect(() => { if(parkingConfig) loadParkingSpaces(); }, [parkingConfig, activeSessions]);
+  useEffect(() => { loadActiveSessions(); const interval = setInterval(loadActiveSessions, 30000); return () => clearInterval(interval); }, []);
+  useEffect(() => { ApiService.cleanupExpiredReservations().catch(console.error); }, []);
 
-  if (error && parkingSpaces.length === 0) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="p-6 text-center">
-          <AlertCircle className="w-16 h-16 mx-auto mb-4 text-red-500" />
-          <h2 className="mb-2 text-xl font-bold text-red-600">Erreur de chargement</h2>
-          <p className="mb-4 text-gray-600">{error}</p>
-          <button
-            onClick={refreshData}
-            className="px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-          >
-            Réessayer
-          </button>
-          <div className="mt-4 text-sm text-gray-500">
-            <p>Assurez-vous que le serveur backend est démarré sur le port 3001</p>
-            <p>Vérifiez que MongoDB est en cours d'exécution</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if(isLoading) return <div className="flex items-center justify-center min-h-screen"><RefreshCw className="w-8 h-8 text-blue-600 animate-spin" /></div>;
 
   return (
     <div className="p-4 space-y-6">
-      {/* Header */}
+      {/* Header et bouton Actualiser */}
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-900">Plan du Parking</h2>
-          <p className="text-gray-600">
-            {parkingConfig?.totalSpaces || 0} places totales - Gestion en temps réel
-          </p>
-          {error && (
-            <div className="p-3 mt-2 text-red-700 bg-red-100 rounded-lg">
-              <AlertCircle className="inline w-4 h-4 mr-2" />
-              {error}
-            </div>
-          )}
-          <div className="mt-2 space-y-1">
-            <p className="text-sm text-green-600">
-              ✓ {activeSessions.length} véhicule(s) en stationnement
-            </p>
-            <p className="text-sm text-blue-600">
-              🔄 Dernière mise à jour: {lastUpdate}
-            </p>
-            {parkingConfig && (
-              <p className="text-sm text-purple-600">
-                ⚙️ Configuration: {parkingConfig.totalSpaces} places totales configurées
-              </p>
-            )}
-          </div>
-        </div>
-        <button 
-          onClick={refreshData}
-          disabled={isLoading}
-          className="flex items-center px-4 py-2 text-white transition-colors bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-        >
+        <h2 className="text-3xl font-bold">Plan du Parking</h2>
+        <button onClick={refreshData} disabled={isLoading} className="flex items-center px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50">
           <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
           Actualiser
         </button>

@@ -6,7 +6,7 @@ interface User {
   id: string;
   email: string;
   name: string;
-  role: 'admin' | 'operator' | 'customer';
+  role: 'admin' | 'operator' | 'customer'|'gestionnaire'|'superadmin';
   status: 'active' | 'inactive' | 'suspended';
 }
 

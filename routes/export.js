@@ -7,7 +7,6 @@ const [exportFilters, setExportFilters] = useState({
   status: 'all'
 });
 
-// Ajouter cette fonction
 const handleExport = async (): Promise<void> => {
   try {
     await apiService.exportSessions(exportFormat, exportFilters);
@@ -52,4 +51,4 @@ router.get('/stats', async (req, res) => {
     console.error('❌ Erreur stats sessions:', error);
     res.status(500).json({ error: 'Erreur lors du calcul des statistiques' });
   }
-});
+}); 

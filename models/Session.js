@@ -1,24 +1,63 @@
 const mongoose = require('mongoose');
 
-const sessionSchema = new mongoose.Schema({
+const sessionSchema = new mongoose.Schema(
+{
+  // Informations sur le véhicule
   vehicle: {
-    id: String,
+    id: { type: String, default: null },
     plate: { type: String, required: true },
-    type: { type: String, enum: ['voiture', 'camion', 'moto'], default: 'voiture' }
+    type: { type: String, enum: ['voiture', 'camion', 'moto'], required: true }
   },
-  spaceNumber: { type: String, required: true },
-  entryTime: { type: Date, default: Date.now },
-  exitTime: Date,
-  status: { type: String, enum: ['active', 'terminé', 'payé'], default: 'active' },
-  amount: Number,
-  paymentMethod: { type: String, enum: ['espèces', 'carte', 'mobile_money', 'portefeuille'] },
+
+  // Numéro de la place occupée
+  spaceNumber: { 
+    type: String, 
+    required: true 
+  },
+
+  // Horodatage
+  entryTime: { 
+    type: Date, 
+    default: Date.now 
+  },
+
+  exitTime: { 
+    type: Date, 
+    default: null 
+  },
+
+  // Statut de la session
+  status: { 
+    type: String, 
+    enum: ['active', 'terminé', 'payé'], 
+    default: 'active' 
+  },
+
+  // Paiement
+  amount: { 
+    type: Number, 
+    default: 0 
+  },
+
+  paymentMethod: { 
+    type: String, 
+    enum: ['espèces', 'carte', 'mobile_money', 'portefeuille', null],
+    default: null
+  },
+
+  // Photos ANPR (plaques)
   photos: {
-    entry: String,
-    exit: String
+    entry: { type: String, default: null },
+    exit: { type: String, default: null }
   },
-  duration: Number,
-  createdAt: { type: Date, default: Date.now },
-  updatedAt: { type: Date, default: Date.now }
-});
+
+  // Durée du stationnement en minutes
+  duration: { 
+    type: Number, 
+    default: 0 
+  }
+},
+{ timestamps: true }
+);
 
 module.exports = mongoose.model('Session', sessionSchema);

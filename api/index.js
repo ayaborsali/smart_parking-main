@@ -16,6 +16,15 @@ const testUsers = [
     walletBalance: 0
   },
   {
+    _id: 'superadmin-001',
+    name: 'Administrateur Generale',
+    email: 'superadmin@smartparking.com',
+    password: 'superadmin123',
+    role: 'superadmin',
+    status: 'active',
+    walletBalance: 0
+  },
+  {
     _id: 'operator-001',
     name: 'Opérateur Parking',
     email: 'operator@smartparking.com',
@@ -89,7 +98,55 @@ app.get('/api/health', (req, res) => {
 
 // جميع الـ endpoints الأخرى...
 app.get('/api/sessions', (req, res) => res.json([]));
+app.get('/api/operator-entry', (req, res) => res.json([]));
 app.get('/api/users', (req, res) => res.json(testUsers));
+app.get('/api/parking', (req, res) => {
+  res.json({
+    success: true,
+    data: parkings
+  });
+});
+app.post('/api/parkings', (req, res) => {
+  try {
+    const { name, address, managerId } = req.body;
+
+    if (!name || !address || !managerId) {
+      return res.status(400).json({ error: "Champs manquants" });
+    }
+
+    const manager = testUsers.find(
+      u => u._id === managerId && u.role === "gestionnaire"
+    );
+
+    if (!manager) {
+      return res.status(400).json({ error: "Gestionnaire introuvable" });
+    }
+
+    const newParking = {
+      _id: "parking-" + (parkings.length + 1),
+      name,
+      address,
+      managerId,
+      createdAt: new Date()
+    };
+
+    parkings.push(newParking);
+
+    return res.json({ success: true, parking: newParking });
+
+  } catch (error) {
+    return res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+
+
+// ==================== 🆕 GET - LISTE DES PARKINGS ====================
+app.get('/api/parkings', (req, res) => {
+  res.json({
+    success: true,
+    data: parkings
+  });
+});
 app.get('/api/parking/spaces', (req, res) => res.json([]));
 app.post('/api/parking/generate-spaces', (req, res) => {
   const { totalSpaces } = req.body;

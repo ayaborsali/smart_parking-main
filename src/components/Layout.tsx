@@ -42,7 +42,7 @@ interface Notification {
 interface UserData {
   name: string;
   email: string;
-  role: 'admin' | 'operator' | 'customer';
+  role: 'admin' | 'operator' | 'customer'| 'gestionnaire'|'superadmin';
   status: string;
 }
 
@@ -177,7 +177,7 @@ const Layout: React.FC<LayoutProps> = ({ onSignOut }) => {
         label: 'Places de Parking', 
         icon: MapPin, 
         category: 'principal',
-        roles: ['admin', 'operator', 'customer']
+        roles: ['admin', 'operator', 'customer',]
       },
     ];
 
@@ -194,21 +194,21 @@ const Layout: React.FC<LayoutProps> = ({ onSignOut }) => {
         label: 'Sessions Actives', 
         icon: Camera, 
         category: 'principal',
-        roles: ['admin', 'operator']
+        roles: ['admin']
       },
       { 
         id: 'payments', 
         label: 'Paiements', 
         icon: CreditCard, 
         category: 'principal',
-        roles: ['admin', 'operator']
+        roles: ['admin']
       },
       { 
         id: 'reports', 
         label: 'Rapports & Stats', 
         icon: FileText, 
         category: 'analyse',
-        roles: ['admin']
+        roles: ['admin','gestionnaire']
       },
       { 
         id: 'ai', 
@@ -223,6 +223,20 @@ const Layout: React.FC<LayoutProps> = ({ onSignOut }) => {
         icon: Users, 
         category: 'administration',
         roles: ['admin']
+      },
+      { 
+        id: 'operatorEntry', 
+        label: 'Gestion dentree Opérateurs', 
+        icon: Users, 
+        category: 'gestion ',
+        roles: ['operator']
+      },
+      { 
+        id: 'operatorTicket', 
+        label: 'Gestion de ticket ', 
+        icon: Users, 
+        category: 'gestion ',
+        roles: ['operator']
       },
       { 
         id: 'settings', 
@@ -245,6 +259,21 @@ const Layout: React.FC<LayoutProps> = ({ onSignOut }) => {
         category: 'administration',
         roles: ['admin']
       },
+      {
+  id: 'superadmin/parkings',
+  label: 'Liste des Parkings',
+  icon: Bell,
+  category: 'administration',
+  roles: ['superadmin']
+},
+
+      {
+        id: 'superAdminCreateParking',
+        label: 'Gérer les Parkings',
+        icon: Bell,
+        category: 'administration',
+        roles: ['superadmin']
+},
     ];
 
     const customerItems = [
@@ -260,7 +289,7 @@ const Layout: React.FC<LayoutProps> = ({ onSignOut }) => {
         label: 'Mon Historique',
         icon: History,
         category: 'principal',
-        roles: ['customer']
+        roles: ['customer','gestionnaire']
       }
     ];
 
@@ -292,8 +321,12 @@ const Layout: React.FC<LayoutProps> = ({ onSignOut }) => {
         case 'admin':
           navigate('/dashboard');
           break;
+        case 'superadmin':
+          navigate('/superadmin/parkings');
+          break;
+
         case 'operator':
-          navigate('/sessions');
+          navigate('/operatorEntry');
           break;
         case 'customer':
           navigate('/parking');

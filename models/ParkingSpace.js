@@ -1,51 +1,59 @@
 const mongoose = require('mongoose');
 
 const parkingSpaceSchema = new mongoose.Schema({
+
+  // ---- Support multi-parking ----
+  parking: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Parking",
+    required: true
+  },
+
+  // ---- Numéro de place (ex: A033) ----
   number: {
     type: String,
-    required: true,
-    unique: true
+    required: true
   },
+
+  // ---- Type de véhicule accepté ----
   type: {
     type: String,
     enum: ['voiture', 'camion', 'moto'],
     required: true
   },
-  vehicleType: {
-    type: String,
-    enum: ['voiture', 'camion', 'moto'],
-    required: true
-  },
+
+  // ---- Zone (A / B / C…) ----
   zone: {
     type: String,
     required: true
   },
+
+  // ---- Statut ----
   status: {
     type: String,
     enum: ['libre', 'occupé', 'réservé', 'hors-service'],
     default: 'libre'
   },
-  currentSessionId: {
+
+  // ---- Session en cours ----
+  currentSession: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Session',
+    ref: 'ParkingSession',
     default: null
   },
+
+  // ---- Réservation ----
   reservation: {
-    plate: String,
-    vehicleType: String,
-    expiresAt: Date
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  },
-  updatedAt: {
-    type: Date,
-    default: Date.now
+    plate: { type: String },
+    vehicleType: { type: String, enum: ['voiture', 'camion', 'moto'] },
+    expiresAt: { type: Date }
   }
+
+}, {
+  timestamps: true  // gère createdAt + updatedAt automatiquement
 });
 
-// Middleware pour mettre à jour updatedAt
+// ---- Mise à jour automatique du "updatedAt" ----
 parkingSpaceSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
   next();
