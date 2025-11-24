@@ -249,99 +249,87 @@ async function safeMongoOperation(operation, fallbackValue = null) {
     return fallbackValue;
   }
 }
+// =======================================
+//  CRÉATION D’UN PARKING (SUPERADMIN)
+// =======================================
 app.post('/api/parkings', async (req, res) => {
   try {
     const { token } = req.headers;
+    if (!token) return res.status(401).json({ error: "Token manquant" });
 
-    if (!token) {
-      return res.status(401).json({ error: "Token manquant" });
-    }
-
+    // Décodage du token
     let decoded;
     try {
       decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
-    } catch (err) {
+    } catch {
       return res.status(401).json({ error: "Token invalide" });
     }
 
+    // Seul superadmin peut créer
     if (decoded.role !== "superadmin") {
       return res.status(403).json({ error: "Accès refusé" });
     }
 
-    const { name, address, managerId } = req.body;
+    const { name, address, managerId, adminId } = req.body;
 
-    if (!name || !address || !managerId) {
+    if (!name || !address || !managerId || !adminId) {
       return res.status(400).json({ error: "Champs manquants" });
     }
 
-    // ===============================
-    // 🔥 CAS 1 : FALLBACK (pas MongoDB)
-    // ===============================
-    if (!isMongoConnected) {
-      const manager = fallbackUsers.find(
-        (u) => u._id === managerId && u.role === "gestionnaire"
-      );
+    const usersCollection = db.collection("users");
+    const parkingsCollection = db.collection("parkings");
 
-      if (!manager) {
-        return res.status(400).json({ error: "Gestionnaire introuvable" });
-      }
 
-      const newParking = {
-        _id: "parking-" + (parkings.length + 1),
-        name,
-        address,
-        managerId,
-        createdBy: decoded.userId,
-        createdAt: new Date(),
-      };
-
-      parkings.push(newParking);
-
-      return res.status(201).json({
-        success: true,
-        parking: newParking
-      });
-    }
-
-    // ===============================
-    // 🔥 CAS 2 : MongoDB connecté
-    // ===============================
-    const usersCollection = db.collection('users');
-    const parkingsCollection = db.collection('parkings');
-
-    let manager;
-
-    // ⚠️ Vérifier si c'est un ObjectId valide
-    if (ObjectId.isValid(managerId)) {
-      manager = await usersCollection.findOne({
-        _id: new ObjectId(managerId),
-        role: "gestionnaire",
-      });
-    } else {
-      // Sinon -> fallback pour les ID textuels
-      manager = await usersCollection.findOne({
-        _id: managerId,
-        role: "gestionnaire",
-      });
-    }
+    // Vérifier gestionnaire
+    const manager = await usersCollection.findOne({
+      _id: ObjectId.isValid(managerId) ? new ObjectId(managerId) : managerId,
+      role: "gestionnaire"
+    });
 
     if (!manager) {
       return res.status(400).json({ error: "Gestionnaire introuvable" });
     }
 
+    // Vérifier admin
+    const admin = await usersCollection.findOne({
+      _id: ObjectId.isValid(adminId) ? new ObjectId(adminId) : adminId,
+      role: "admin"
+    });
+
+    if (!admin) {
+      return res.status(400).json({ error: "Admin introuvable" });
+    }
+
+
+    // ⚡ Nouveau parking
     const newParking = {
       name,
       address,
       managerId,
+      adminId,
       createdBy: decoded.userId,
       createdAt: new Date(),
     };
 
     const result = await parkingsCollection.insertOne(newParking);
+    const parkingId = result.insertedId.toString();
+
+
+    // ⚡ Assignation du parking à l'admin + gestionnaire
+    await usersCollection.updateOne(
+      { _id: manager._id },
+      { $set: { parkingId } }
+    );
+
+    await usersCollection.updateOne(
+      { _id: admin._id },
+      { $set: { parkingId } }
+    );
+
 
     return res.status(201).json({
       success: true,
-      parking: { _id: result.insertedId, ...newParking }
+      parking: { _id: parkingId, ...newParking }
     });
 
   } catch (err) {
@@ -349,16 +337,34 @@ app.post('/api/parkings', async (req, res) => {
     res.status(500).json({ error: "Erreur serveur" });
   }
 });
+
 app.get('/api/parkings', async (req, res) => {
   try {
-    if (!isMongoConnected) {
-      return res.status(200).json({ success: true, data: parkings });
+    const { token } = req.headers;
+    if (!token) return res.status(401).json({ error: "Token manquant" });
+
+    const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
+    const usersCollection = db.collection('users');
+    const parkingsCollection = db.collection('parkings');
+
+    // SuperAdmin → voir tous
+    if (decoded.role === "superadmin") {
+      const data = await parkingsCollection.find({}).toArray();
+      return res.status(200).json({ success: true, data });
     }
 
-    const parkingsCollection = db.collection('parkings');
-    const data = await parkingsCollection.find({}).toArray();
+    // Admin ou Gestionnaire → voir seulement leur parking
+    const user = await usersCollection.findOne({ _id: new ObjectId(decoded.userId) });
 
-    res.status(200).json({ success: true, data });
+    if (!user?.parkingId)
+      return res.status(403).json({ error: "Aucun parking associé" });
+
+    const parking = await parkingsCollection.findOne({
+      _id: new ObjectId(user.parkingId)
+    });
+
+    return res.status(200).json({ success: true, data: [parking] });
+
   } catch (err) {
     console.error("Erreur liste parkings:", err);
     res.status(500).json({ error: "Erreur serveur" });
@@ -368,32 +374,31 @@ app.get('/api/parkings', async (req, res) => {
 app.get('/api/parkings/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const { token } = req.headers;
 
-    if (!isMongoConnected) {
-      const parking = parkings.find(p => p._id === id);
+    if (!token) return res.status(401).json({ error: "Token manquant" });
 
-      if (!parking) {
-        return res.status(404).json({ error: "Parking introuvable" });
-      }
+    const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
+    const usersCollection = db.collection('users');
+    const parkingsCollection = db.collection('parkings');
 
+    const parkingId = new ObjectId(id);
+
+    // Superadmin : accès libre
+    if (decoded.role === "superadmin") {
+      const parking = await parkingsCollection.findOne({ _id: parkingId });
       return res.status(200).json({ success: true, data: parking });
     }
 
-    const parkingsCollection = db.collection('parkings');
+    const user = await usersCollection.findOne({ _id: new ObjectId(decoded.userId) });
 
-    let parking;
+    if (!user || user.parkingId !== id)
+      return res.status(403).json({ error: "Accès interdit à ce parking" });
 
-    if (ObjectId.isValid(id)) {
-      parking = await parkingsCollection.findOne({ _id: new ObjectId(id) });
-    } else {
-      parking = await parkingsCollection.findOne({ _id: id });
-    }
+    const parking = await parkingsCollection.findOne({ _id: parkingId });
 
-    if (!parking) {
-      return res.status(404).json({ error: "Parking introuvable" });
-    }
+    return res.status(200).json({ success: true, data: parking });
 
-    res.status(200).json({ success: true, data: parking });
   } catch (err) {
     console.error("Erreur détail parking:", err);
     res.status(500).json({ error: "Erreur serveur" });
@@ -401,18 +406,41 @@ app.get('/api/parkings/:id', async (req, res) => {
 });
 
 
+
 // ==================== ROUTES AUTHENTIFICATION ====================
 app.get('/api/users/gestionnaires', requireDB, async (req, res) => {
   try {
+    const { token } = req.headers;
+    const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
+
     const usersCollection = db.collection('users');
 
-    const gestionnaires = await usersCollection
-      .find({ role: "gestionnaire" })
-      .toArray();
+    const filter =
+      decoded.role === "superadmin"
+        ? { role: "gestionnaire" } // voir tous
+        : { role: "gestionnaire", parkingId: decoded.parkingId }; // voir ceux du même parking
+
+    const gestionnaires = await usersCollection.find(filter).toArray();
 
     res.json({ users: gestionnaires });
+
   } catch (error) {
     console.error("Erreur chargement gestionnaires:", error);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+
+app.get('/api/users/admins', requireDB, async (req, res) => {
+  try {
+    const usersCollection = db.collection('users');
+
+    const admins = await usersCollection
+      .find({ role: "admin" })
+      .toArray();
+
+    res.json({ users: admins });
+  } catch (error) {
+    console.error("Erreur chargement admins:", error);
     res.status(500).json({ error: "Erreur serveur" });
   }
 });

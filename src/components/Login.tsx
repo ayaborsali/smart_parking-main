@@ -61,25 +61,43 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       onLoginSuccess(data.token, data.user);
       
       // Redirection basée sur le rôle de l'utilisateur
-      switch (data.user.role) {
-        case 'superadmin':
-          navigate("/superAdminDashboard");
-          break;
-        case 'admin':
-          navigate("/dashboard");
-          break;
-        case 'operator':
-          navigate("/operatorEntry");
-          break;
-        case 'customer':
-          navigate("/parking");
-          break;
-        case 'gestionnaire':
-          navigate("/history");
-          break;
-        default:
-          navigate("/parking");
-      }
+      // Redirection basée sur le rôle de l'utilisateur
+switch (data.user.role) {
+  case "superadmin":
+    navigate("/superAdminDashboard");
+    break;
+
+  case "admin":
+    // ⬇️ Admin → se diriger vers SON parking
+    if (data.user.parkingId) {
+      navigate(`/superadmin/parking/${data.user.parkingId}`);
+    } else {
+      // Si pas encore de parking associé
+      navigate("/dashboard");
+    }
+    break;
+
+  case "operator":
+    navigate("/operatorEntry");
+    break;
+
+  case "gestionnaire":
+    // Gestionnaire → aller vers SON parking
+    if (data.user.parkingId) {
+      navigate(`/superadmin/parking/${data.user.parkingId}`);
+    } else {
+      navigate("/history");
+    }
+    break;
+
+  case "customer":
+    navigate("/parking");
+    break;
+
+  default:
+    navigate("/parking");
+}
+
     } catch (err: unknown) {
       console.error("Erreur lors de la connexion:", err);
       const errorMessage = err instanceof Error ? err.message : "Erreur de connexion au serveur";
