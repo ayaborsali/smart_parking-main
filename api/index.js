@@ -1,6 +1,9 @@
 // ==================== API VERCEL - TEST ====================
 //Ce fichier sert à fournir une API backend simulée pour gérer utilisateurs, parkings et sessions, prête à être utilisée sur Vercel sans serveur réel.import express from 'express';
 
+// Vercel Serverless Function - نسخة من server-simple.js
+import express from 'express';
+
 const app = express();
 app.use(express.json());
 

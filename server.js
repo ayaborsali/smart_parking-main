@@ -252,48 +252,12 @@ async function safeMongoOperation(operation, fallbackValue = null) {
 // =======================================
 //  CRÉATION D’UN PARKING (SUPERADMIN)
 // =======================================
-app.post('/api/parkings', requireDB, async (req, res) => {
-  try {
-    const { name, address, adminId, managerId } = req.body;
-
-    // Vérification des champs
-    if (!name || !address || !adminId || !managerId) {
-      return res.status(400).json({ error: "Champs manquants" });
-    }
-
-    // Vérification des ObjectId
-    if (!ObjectId.isValid(adminId) || !ObjectId.isValid(managerId)) {
-      return res.status(400).json({ error: "ID invalide" });
-    }
-
-    const parking = {
-      name,
-      address,
-      adminId: new ObjectId(adminId),
-      managerId: new ObjectId(managerId),
-      createdAt: new Date()
-    };
-
-    // Insertion
-    const result = await db.collection("parkings").insertOne(parking);
-
-    // Réponse : PAS parkingInserted → result !
-    res.status(201).json({
-      success: true,
-      id: result.insertedId
-    });
-
-  } catch (err) {
-    console.error("Erreur création parking:", err);
-    res.status(500).json({ error: "Erreur serveur" });
-  }
-});
-// ==================== LISTE DE TOUS LES PARKINGS ====================
-app.get('/api/parkings', async (req, res) => {
+app.post('/api/parkings', async (req, res) => {
   try {
     const { token } = req.headers;
     if (!token) return res.status(401).json({ error: "Token manquant" });
 
+    // Décodage du token
     let decoded;
     try {
       decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
@@ -301,27 +265,105 @@ app.get('/api/parkings', async (req, res) => {
       return res.status(401).json({ error: "Token invalide" });
     }
 
+    // Seul superadmin peut créer
+    if (decoded.role !== "superadmin") {
+      return res.status(403).json({ error: "Accès refusé" });
+    }
+
+    const { name, address, managerId, adminId } = req.body;
+
+    if (!name || !address || !managerId || !adminId) {
+      return res.status(400).json({ error: "Champs manquants" });
+    }
+
+    const usersCollection = db.collection("users");
+    const parkingsCollection = db.collection("parkings");
+
+
+    // Vérifier gestionnaire
+    const manager = await usersCollection.findOne({
+      _id: ObjectId.isValid(managerId) ? new ObjectId(managerId) : managerId,
+      role: "gestionnaire"
+    });
+
+    if (!manager) {
+      return res.status(400).json({ error: "Gestionnaire introuvable" });
+    }
+
+    // Vérifier admin
+    const admin = await usersCollection.findOne({
+      _id: ObjectId.isValid(adminId) ? new ObjectId(adminId) : adminId,
+      role: "admin"
+    });
+
+    if (!admin) {
+      return res.status(400).json({ error: "Admin introuvable" });
+    }
+
+
+    // ⚡ Nouveau parking
+    const newParking = {
+      name,
+      address,
+      managerId,
+      adminId,
+      createdBy: decoded.userId,
+      createdAt: new Date(),
+    };
+
+    const result = await parkingsCollection.insertOne(newParking);
+    const parkingId = result.insertedId.toString();
+
+
+    // ⚡ Assignation du parking à l'admin + gestionnaire
+    await usersCollection.updateOne(
+      { _id: manager._id },
+      { $set: { parkingId } }
+    );
+
+    await usersCollection.updateOne(
+      { _id: admin._id },
+      { $set: { parkingId } }
+    );
+
+
+    return res.status(201).json({
+      success: true,
+      parking: { _id: parkingId, ...newParking }
+    });
+
+  } catch (err) {
+    console.error("Erreur création parking:", err);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+
+app.get('/api/parkings', async (req, res) => {
+  try {
+    const { token } = req.headers;
+    if (!token) return res.status(401).json({ error: "Token manquant" });
+
+    const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
     const usersCollection = db.collection('users');
     const parkingsCollection = db.collection('parkings');
 
-    // SuperAdmin → voir tous les parkings
+    // SuperAdmin → voir tous
     if (decoded.role === "superadmin") {
       const data = await parkingsCollection.find({}).toArray();
       return res.status(200).json({ success: true, data });
     }
 
-    // Admin / Gestionnaire → voir uniquement leurs parkings
+    // Admin ou Gestionnaire → voir seulement leur parking
     const user = await usersCollection.findOne({ _id: new ObjectId(decoded.userId) });
 
-    if (!user?.parkingIds || user.parkingIds.length === 0) {
+    if (!user?.parkingId)
       return res.status(403).json({ error: "Aucun parking associé" });
-    }
 
-    const parkings = await parkingsCollection
-      .find({ _id: { $in: user.parkingIds.map(id => new ObjectId(id)) } })
-      .toArray();
+    const parking = await parkingsCollection.findOne({
+      _id: new ObjectId(user.parkingId)
+    });
 
-    return res.status(200).json({ success: true, data: parkings });
+    return res.status(200).json({ success: true, data: [parking] });
 
   } catch (err) {
     console.error("Erreur liste parkings:", err);
@@ -329,29 +371,14 @@ app.get('/api/parkings', async (req, res) => {
   }
 });
 
-
 app.get('/api/parkings/:id', async (req, res) => {
   try {
     const { id } = req.params;
-   const authHeader = req.headers.authorization;
+    const { token } = req.headers;
 
-if (!authHeader) {
-  return res.status(401).json({ error: "Authorization header manquant" });
-}
+    if (!token) return res.status(401).json({ error: "Token manquant" });
 
-const token = authHeader.split(" ")[1]; // "Bearer xxx"
-
-if (!token) {
-  return res.status(401).json({ error: "Token manquant" });
-}
-
-let decoded;
-try {
-  decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
-} catch (e) {
-  return res.status(400).json({ error: "Token invalide" });
-}
-
+    const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
     const usersCollection = db.collection('users');
     const parkingsCollection = db.collection('parkings');
 
@@ -365,8 +392,8 @@ try {
 
     const user = await usersCollection.findOne({ _id: new ObjectId(decoded.userId) });
 
-    if (!user.parkingIds?.includes(id))
-  return res.status(403).json({ error: "Accès interdit à ce parking" });
+    if (!user || user.parkingId !== id)
+      return res.status(403).json({ error: "Accès interdit à ce parking" });
 
     const parking = await parkingsCollection.findOne({ _id: parkingId });
 
@@ -384,64 +411,28 @@ try {
 app.get('/api/users/gestionnaires', requireDB, async (req, res) => {
   try {
     const { token } = req.headers;
-    if (!token) return res.status(401).json({ error: "Token manquant" });
-
-    let decoded;
-    try {
-      decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
-    } catch (err) {
-      return res.status(400).json({ error: "Token invalide" });
-    }
+    const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
 
     const usersCollection = db.collection('users');
 
-    // SUPERADMIN → voir tous les gestionnaires
-    if (decoded.role === "superadmin") {
-      const gestionnaires = await usersCollection.find({ role: "gestionnaire" }).toArray();
-      return res.json({ users: gestionnaires });
-    }
+    const filter =
+      decoded.role === "superadmin"
+        ? { role: "gestionnaire" } // voir tous
+        : { role: "gestionnaire", parkingId: decoded.parkingId }; // voir ceux du même parking
 
-    // ADMIN ou GESTIONNAIRE → filtrage correct avec parkingIds (tableau)
-    const user = await usersCollection.findOne({ _id: new ObjectId(decoded.userId) });
-
-    if (!user?.parkingIds || user.parkingIds.length === 0) {
-      return res.json({ users: [] });
-    }
-
-    const gestionnaires = await usersCollection
-      .find({
-        role: "gestionnaire",
-        parkingIds: { $in: user.parkingIds } // ✔️ correct pour tableaux
-      })
-      .toArray();
+    const gestionnaires = await usersCollection.find(filter).toArray();
 
     res.json({ users: gestionnaires });
 
   } catch (error) {
-    console.error("Erreur chargement gestionnaires :", error);
+    console.error("Erreur chargement gestionnaires:", error);
     res.status(500).json({ error: "Erreur serveur" });
   }
 });
 
-
 app.get('/api/users/admins', requireDB, async (req, res) => {
   try {
-    const { token } = req.headers;
-    if (!token) return res.status(401).json({ error: "Token manquant" });
-
-    let decoded;
-    try {
-      decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
-    } catch (e) {
-      return res.status(400).json({ error: "Token invalide" });
-    }
-
     const usersCollection = db.collection('users');
-
-    // Seulement superadmin peut voir tous les admins
-    if (decoded.role !== "superadmin") {
-      return res.status(403).json({ error: "Accès refusé" });
-    }
 
     const admins = await usersCollection
       .find({ role: "admin" })
@@ -471,6 +462,7 @@ app.post('/api/auth/login', async (req, res) => {
       const usersCollection = db.collection('users');
       user = await usersCollection.findOne({ email });
     } else {
+      // Mode fallback
       user = fallbackUsers.find(u => u.email === email);
     }
     
@@ -488,29 +480,7 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
 
-    // ===== 🔥 Chercher à quel parking il appartient =====
-    let parkingId = null;
-    let parkingName = null;
-
-    if (isMongoConnected) {
-      const parking = await db.collection("parkings").findOne({
-        $or: [
-          { adminId: user._id },
-          { gestionnaireId: user._id },
-        ]
-      });
-
-      if (parking) {
-        parkingId = parking._id.toString();
-        parkingName = parking.name;   // 🔥 NOUVEAU !
-      }
-    }
-
-    // Ajouter parking info dans l'objet utilisateur
-    user.parkingId = parkingId;
-    user.parkingName = parkingName;
-
-    // ===== Mise à jour lastLogin =====
+    // Mettre à jour la dernière connexion (seulement si MongoDB est disponible)
     if (isMongoConnected) {
       try {
         await db.collection('users').updateOne(
@@ -527,9 +497,7 @@ app.post('/api/auth/login', async (req, res) => {
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
-      name: user.name,
-      parkingId: parkingId,
-      parkingName: parkingName     // 🔥 dans le token aussi !
+      name: user.name
     })).toString('base64');
 
     res.json({
@@ -541,9 +509,7 @@ app.post('/api/auth/login', async (req, res) => {
         role: user.role,
         status: user.status,
         name: user.name,
-        walletBalance: user.walletBalance || 0,
-        parkingId: parkingId,
-        parkingName: parkingName     // 🔥 On renvoie clairement le nom du parking
+        walletBalance: user.walletBalance || 0
       }
     });
 
@@ -1080,6 +1046,30 @@ app.delete('/api/notifications/:id', requireDB, async (req, res) => {
 // In-memory sessions for fallback mode
 const fallbackSessions = [];
 
+app.get('/api/sessions', requireDB, async (req, res) => {
+  try {
+    if (isMongoConnected) {
+      try {
+        const sessionsCollection = db.collection('sessions');
+        const sessions = await sessionsCollection.find({})
+          .sort({ startTime: -1 })
+          .toArray();
+        return res.json(sessions);
+      } catch (mongoError) {
+        console.warn('⚠️ MongoDB error, switching to fallback:', mongoError.message);
+        isMongoConnected = false;
+        return res.json(fallbackSessions);
+      }
+    }
+    
+    // Fallback mode
+    res.json(fallbackSessions);
+  } catch (error) {
+    console.error('❌ Erreur récupération sessions:', error);
+    res.json(fallbackSessions); // Return fallback data instead of error
+  }
+});
+
 app.get('/api/sessions/active', requireDB, async (req, res) => {
   try {
     if (isMongoConnected) {
@@ -1097,18 +1087,6 @@ app.get('/api/sessions/active', requireDB, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-app.get('/api/sessions/active-count', async (req, res) => {
-  try {
-    const count = await ParkingSession.countDocuments({ status: 'active' });
-    console.log('Count actif:', count); // <-- voir si ça fonctionne
-    res.json({ count });
-  } catch (error) {
-    console.error('Erreur active-count:', error); // <-- trace complète
-    res.status(500).json({ message: 'Erreur serveur' });
-  }
-});
-
 
 app.post('/api/sessions', requireDB, async (req, res) => {
   try {
@@ -1134,22 +1112,6 @@ app.post('/api/sessions', requireDB, async (req, res) => {
     res.status(201).json(savedSession);
   } catch (error) {
     console.error('❌ Erreur création session:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/sessions', requireDB, async (req, res) => {
-  try {
-    if (isMongoConnected) {
-      const sessionsCollection = db.collection('sessions');
-      const sessions = await sessionsCollection.find({}).sort({ startTime: -1 }).toArray();
-      return res.json({ sessions });
-    }
-
-    // Fallback
-    return res.json({ sessions: fallbackSessions });
-  } catch (error) {
-    console.error('❌ Erreur récupération sessions:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -1270,45 +1232,6 @@ app.post('/api/sessions/:id/pay', requireDB, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-// PUT /api/parking/spaces/:id → mettre à jour une place (status, réservation, etc.)
-app.put('/api/parking/spaces/:id', requireDB, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updates = req.body;
-
-    if (isMongoConnected) {
-      const spacesCollection = db.collection('parkingSpaces');
-
-      if (!ObjectId.isValid(id)) {
-        return res.status(400).json({ error: "ID invalide" });
-      }
-
-      const result = await spacesCollection.updateOne(
-        { _id: new ObjectId(id) },
-        { $set: { ...updates, updatedAt: new Date() } }
-      );
-
-      if (result.matchedCount === 0) {
-        return res.status(404).json({ error: `Place ${id} non trouvée` });
-      }
-
-      return res.json({ success: true, message: 'Place mise à jour' });
-    }
-
-    // === Fallback mode ===
-    const space = fallbackParkingSpaces.find(s => s._id === id || s.number === id);
-    if (!space) return res.status(404).json({ error: `Place ${id} non trouvée` });
-
-    Object.assign(space, updates, { updatedAt: new Date() });
-    return res.json({ success: true, message: 'Place mise à jour (fallback)' });
-
-  } catch (error) {
-    console.error('❌ Erreur mise à jour place:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-
 
 // ==================== ROUTES PAYMENTS ====================
 
@@ -1543,25 +1466,9 @@ app.post('/api/parking/free', requireDB, async (req, res) => {
 
 app.get('/api/settings', requireDB, async (req, res) => {
   try {
-    // Accept query param parkingId pour dev/test
-    const parkingId = req.user?.parkingId || req.query.parkingId;
-
-    if (!parkingId) {
-      console.error("❌ Aucun parkingId trouvé pour l'utilisateur :", req.user);
-      return res.status(400).json({ error: "Utilisateur sans parkingId" });
-    }
-
     const settingsCollection = db.collection('settings');
-
-    const configDoc = await settingsCollection.findOne({
-      type: 'parkingConfig',
-      parkingId
-    });
-
-    const rulesDoc = await settingsCollection.findOne({
-      type: 'pricingRules',
-      parkingId
-    });
+    const configDoc = await settingsCollection.findOne({ type: 'parkingConfig' });
+    const rulesDoc = await settingsCollection.findOne({ type: 'pricingRules' });
 
     res.json({
       success: true,
@@ -1577,27 +1484,21 @@ app.get('/api/settings', requireDB, async (req, res) => {
 app.post('/api/settings', requireDB, async (req, res) => {
   try {
     const { config, pricingRules } = req.body;
+    
     const settingsCollection = db.collection('settings');
-    const { parkingId } = req.body;
-
-if (!parkingId) {
-  return res.status(400).json({
-    error: "parkingId manquant (superadmin)"
-  });
-}
-
+    
     if (config) {
       await settingsCollection.updateOne(
-        { type: 'parkingConfig', parkingId },
-        { $set: { ...config, type: 'parkingConfig', parkingId, updatedAt: new Date() } },
+        { type: 'parkingConfig' },
+        { $set: { ...config, type: 'parkingConfig', updatedAt: new Date() } },
         { upsert: true }
       );
     }
-
+    
     if (pricingRules) {
       await settingsCollection.updateOne(
-        { type: 'pricingRules', parkingId },
-        { $set: { rules: pricingRules, type: 'pricingRules', parkingId, updatedAt: new Date() } },
+        { type: 'pricingRules' },
+        { $set: { rules: pricingRules, type: 'pricingRules', updatedAt: new Date() } },
         { upsert: true }
       );
     }
@@ -1612,13 +1513,7 @@ if (!parkingId) {
 app.get('/api/config/parking', requireDB, async (req, res) => {
   try {
     const settingsCollection = db.collection('settings');
-    const parkingId = req.user.parkingId; // <-- Ajout
-
-    const configDoc = await settingsCollection.findOne({
-      type: 'parkingConfig',
-      parkingId
-    });
-
+    const configDoc = await settingsCollection.findOne({ type: 'parkingConfig' });
     res.json(configDoc || {});
   } catch (error) {
     console.error('❌ Erreur récupération config parking:', error);
@@ -1629,12 +1524,11 @@ app.get('/api/config/parking', requireDB, async (req, res) => {
 app.put('/api/config/parking', requireDB, async (req, res) => {
   try {
     const config = req.body;
+    
     const settingsCollection = db.collection('settings');
-    const parkingId = req.user.parkingId; // <-- Ajout
-
     await settingsCollection.updateOne(
-      { type: 'parkingConfig', parkingId },
-      { $set: { ...config, type: 'parkingConfig', parkingId, updatedAt: new Date() } },
+      { type: 'parkingConfig' },
+      { $set: { ...config, type: 'parkingConfig', updatedAt: new Date() } },
       { upsert: true }
     );
 
@@ -1644,18 +1538,6 @@ app.put('/api/config/parking', requireDB, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-app.get("/api/sessions/active-count", async (req, res) => {
-  try {
-    const ParkingSession = db.collection('sessions');
-    const activeSessionsCount = await ParkingSession.countDocuments({ status: "active" });
-    // renvoie toujours 0 si aucune session active
-    res.json({ activeSessionsCount });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-
 
 // ==================== ROUTES ALERTS ====================
 
@@ -1701,25 +1583,25 @@ app.post('/api/alerts', requireDB, async (req, res) => {
 app.get('/api/stats', requireDB, async (req, res) => {
   try {
     let totalSpaces, freeSpaces, occupiedSpaces, reservedSpaces, todaySessions, activeSessions;
-
+    
     if (isMongoConnected) {
       const spacesCollection = db.collection('parkingSpaces');
       const sessionsCollection = db.collection('sessions');
-
+      
       totalSpaces = await spacesCollection.countDocuments();
       freeSpaces = await spacesCollection.countDocuments({ status: 'libre' });
       occupiedSpaces = await spacesCollection.countDocuments({ status: 'occupé' });
       reservedSpaces = await spacesCollection.countDocuments({ status: 'réservé' });
-
+      
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-
+      
       todaySessions = await sessionsCollection.countDocuments({
         startTime: { $gte: today }
       });
-
+      
       activeSessions = await sessionsCollection.countDocuments({
-        status: 'occupé' // ← changer ici pour refléter les places occupées
+        status: 'active'
       });
     } else {
       // Fallback mode - calculate from in-memory data
@@ -1727,12 +1609,12 @@ app.get('/api/stats', requireDB, async (req, res) => {
       freeSpaces = fallbackParkingSpaces.filter(s => s.status === 'libre').length;
       occupiedSpaces = fallbackParkingSpaces.filter(s => s.status === 'occupé').length;
       reservedSpaces = fallbackParkingSpaces.filter(s => s.status === 'réservé').length;
-
+      
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-
+      
       todaySessions = fallbackSessions.filter(s => new Date(s.startTime) >= today).length;
-      activeSessions = fallbackSessions.filter(s => s.status === 'occupé').length; // ← ici aussi
+      activeSessions = fallbackSessions.filter(s => s.status === 'active').length;
     }
 
     res.json({
@@ -1754,9 +1636,6 @@ app.get('/api/stats', requireDB, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-
-
 
 // ==================== ROUTES REPORTS ====================
 
@@ -1899,44 +1778,6 @@ app.use((req, res) => {
       'MongoDB non disponible - Mode fallback actif'
   });
 });
-// ======================= MIDDLEWARE AUTH =======================
-
-function authMiddleware(req, res, next) {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader) {
-    req.user = null;
-    return next(); // pas d'utilisateur connecté
-  }
-
-  const token = authHeader.split(' ')[1]; // "Bearer xxx"
-
-  if (!token) {
-    req.user = null;
-    return next();
-  }
-
-  try {
-    const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
-
-    req.user = {
-      userId: decoded.userId,
-      email: decoded.email,
-      role: decoded.role,
-      name: decoded.name,
-      parkingId: decoded.parkingId || null   // 🔥 IMPORTANT
-    };
-
-  } catch (err) {
-    console.error("❌ Token invalide:", err);
-    req.user = null;
-  }
-
-  next();
-}
-
-// Activer middleware global
-app.use(authMiddleware);
 
 // ==================== DÉMARRAGE SERVEUR ====================
 

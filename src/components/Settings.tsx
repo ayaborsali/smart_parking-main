@@ -1,65 +1,76 @@
 import React, { useState, useEffect } from 'react';
+import { API_CONFIG } from '../config/api';
 import { Save, AlertCircle, DollarSign, Clock, Camera, Wifi, Trash2, Plus } from 'lucide-react';
 import { ParkingConfig, PricingRule } from '../types/parking';
 
-
+// Service dédié pour les appels API
 class SettingsApiService {
-  private baseUrl = "http://localhost:3002/api";
+  private baseUrl = API_CONFIG.BASE_URL;
 
-  // =============================
-  // GET CONFIGURATION
-  // =============================
-  static async fetchConfig(parkingId?: string) {
-  const token = localStorage.getItem("token");
+  async fetchConfig(): Promise<{ config: ParkingConfig; pricingRules: PricingRule[] }> {
+    try {
+      console.log('🔄 Chargement depuis le serveur local...');
+      const response = await fetch(`${this.baseUrl}/settings`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
 
-  let url = "/api/settings";
+      const data = await response.json();
+      
+      if (data.success === false) {
+        throw new Error(data.error || 'Erreur lors du chargement');
+      }
 
-  // 🔥 SUPERADMIN → ajouter parkingId
-  if (parkingId) {
-    url += `?parkingId=${parkingId}`;
-  }
+      console.log('✅ Données reçues:', data.config.totalSpaces, 'places');
 
-  const response = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${token}`
-    }
-  });
-
-  if (!response.ok) {
-    throw new Error(`HTTP error ${response.status}`);
-  }
-
-  return response.json();
-}
-
-
-  // =============================
-  // SAVE CONFIGURATION
-  // =============================
-  async saveConfig(
-    parkingId: string,
-    config: ParkingConfig,
-    pricingRules: PricingRule[]
-  ) {
-    const response = await fetch(`${this.baseUrl}/settings`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-      body: JSON.stringify({
-        parkingId,
-        config,
-        pricingRules,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP error ${response.status}`);
+      return {
+        config: this.normalizeConfig(data.config),
+        pricingRules: this.normalizePricingRules(data.pricingRules)
+      };
+    } catch (error) {
+      console.error('Error fetching settings:', error);
+      throw error;
     }
   }
-}
-const normalizeConfig = (config: any): ParkingConfig => {
+
+  async saveConfig(config: ParkingConfig, pricingRules: PricingRule[]): Promise<void> {
+    try {
+      console.log('💾 Sauvegarde sur le serveur local...', { 
+        places: config.totalSpaces, 
+        rules: pricingRules.length 
+      });
+      
+      const response = await fetch(`${this.baseUrl}/settings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          config,
+          pricingRules
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      if (!data.success) {
+        throw new Error(data.error || 'Erreur lors de la sauvegarde');
+      }
+
+      console.log('✅ Réponse du serveur:', data.message);
+      
+    } catch (error) {
+      console.error('Error saving settings:', error);
+      throw error;
+    }
+  }
+
+  private normalizeConfig(config: any): ParkingConfig {
     return {
       totalSpaces: config?.totalSpaces || 100,
       baseRate: config?.baseRate || 2.5,
@@ -76,7 +87,7 @@ const normalizeConfig = (config: any): ParkingConfig => {
     };
   }
 
-const normalizePricingRules = (rules: any[]): PricingRule[] => {
+  private normalizePricingRules(rules: any[]): PricingRule[] {
     if (!rules || !Array.isArray(rules)) {
       return [
         { id: 1, name: 'Tarif de base', rate: '2.50 DT/heure', active: true },
@@ -91,9 +102,9 @@ const normalizePricingRules = (rules: any[]): PricingRule[] => {
       name: rule.name || 'Nouvelle règle',
       rate: rule.rate || '0.00 DT/heure',
       active: rule.active !== false
-    }));  
+    }));
   }
-
+}
 
 const apiService = new SettingsApiService();
 

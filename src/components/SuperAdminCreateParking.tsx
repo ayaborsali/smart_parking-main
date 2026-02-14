@@ -34,6 +34,7 @@ export default function SuperAdminCreateParking() {
     loadUsers();
   }, []);
 
+<<<<<<< HEAD
 const loadUsers = async () => {
   try {
     const token = localStorage.getItem("authToken");
@@ -55,6 +56,21 @@ const loadUsers = async () => {
   }
 };
 
+=======
+  const loadUsers = async () => {
+    try {
+      const resManagers = await axios.get(buildApiUrl("/users/gestionnaires"));
+      setManagers(resManagers.data.users || []);
+
+      const resAdmins = await axios.get(buildApiUrl("/users/admins"));
+      setAdmins(resAdmins.data.users || []);
+    } catch (err) {
+      console.error("Erreur chargement utilisateurs", err);
+      setManagers([]);
+      setAdmins([]);
+    }
+  };
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 
   // === CREATION ADMIN / GESTIONNAIRE === //
   const createUser = async (e: FormEvent) => {

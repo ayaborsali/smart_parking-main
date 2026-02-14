@@ -1,4 +1,4 @@
-//Il sert à structurer et stocker les informations des parkings (nom, adresse, créateur, gestionnaire, nombre de places, statut) dans MongoDB pour pouvoir les gérer facilement via Mongoose.
+
 const ParkingSchema = new mongoose.Schema({
   name: { type: String, required: true },
   address: { type: String, required: true },

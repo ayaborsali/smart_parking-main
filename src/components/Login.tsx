@@ -8,11 +8,17 @@ interface User {
   email: string;
   role: string;
   name: string;
+<<<<<<< HEAD
   createdAt?: string;
   parkingId?: string;   //  ← ← ←  OBLIGATOIRE !
 }
 
 
+=======
+  createdAt: string;
+}
+
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 interface LoginProps {
   onLoginSuccess: (token: string, userData: User) => void;
 }
@@ -20,7 +26,10 @@ interface LoginProps {
 export default function Login({ onLoginSuccess }: LoginProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+<<<<<<< HEAD
    const [debugMsg, setDebugMsg] = useState("");
+=======
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -58,12 +67,17 @@ export default function Login({ onLoginSuccess }: LoginProps) {
 
       // Stocker les informations utilisateur
       localStorage.setItem('token', data.token);
+<<<<<<< HEAD
      localStorage.setItem("parkingId", data.user.parkingId);
 
       localStorage.setItem('user', JSON.stringify(data.user));
       console.log("🔍 Login reçu utilisateur :", data.user);
     console.log("🏷️ parkingId =", data.user.parkingId);
 
+=======
+      localStorage.setItem('user', JSON.stringify(data.user));
+      
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
       // Connexion réussie - redirection selon le rôle
       onLoginSuccess(data.token, data.user);
       
@@ -74,6 +88,7 @@ switch (data.user.role) {
     navigate("/superAdminDashboard");
     break;
 
+<<<<<<< HEAD
 case "admin":
   if (data.user.parkingId) {
     setDebugMsg(`➡️ ADMIN détecté. Redirection vers parking: ${data.user.parkingId}`);
@@ -96,12 +111,34 @@ case "gestionnaire":
   }
   break;
 
+=======
+  case "admin":
+    // ⬇️ Admin → se diriger vers SON parking
+    if (data.user.parkingId) {
+      navigate(`/superadmin/parking/${data.user.parkingId}`);
+    } else {
+      // Si pas encore de parking associé
+      navigate("/dashboard");
+    }
+    break;
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 
   case "operator":
     navigate("/operatorEntry");
     break;
 
+<<<<<<< HEAD
 
+=======
+  case "gestionnaire":
+    // Gestionnaire → aller vers SON parking
+    if (data.user.parkingId) {
+      navigate(`/superadmin/parking/${data.user.parkingId}`);
+    } else {
+      navigate("/history");
+    }
+    break;
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 
   case "customer":
     navigate("/parking");

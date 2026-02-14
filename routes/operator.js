@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /**   Ce fichier centralise toutes les fonctionnalités liées aux opérateurs :
 
 Création de comptes opérateurs.
@@ -8,6 +9,8 @@ Consultation des sessions par opérateur.*/
 
 
 
+=======
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 const express = require("express");
 const router = express.Router();
 
@@ -15,8 +18,11 @@ const Operator = require("../models/Operator");
 const Session = require("../models/Session");
 const ParkingSpot = require("../models/ParkingSpot");
 const ParkingHistory = require("../models/ParkingHistory");
+<<<<<<< HEAD
 //gérer les comptes des opérateurs qui vont enregistrer les entrées/sorties de véhicules.
 
+=======
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 
 // ===============================
 // 🔹 1. Créer un opérateur
@@ -50,8 +56,15 @@ router.post("/create", async (req, res) => {
     res.status(500).json({ message: "Erreur serveur" });
   }
 });
+<<<<<<< HEAD
 //gérer les entrées “manuelles” pour les parkings non automatisés ou en cas de panne d’ANPR.
 // 🔹 2. Entrée manuelle d’un véhicule (opérateur)
+=======
+
+// ==================================================
+// 🔹 2. Entrée manuelle d’un véhicule (opérateur)
+// ==================================================
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 router.post("/manual-entry", async (req, res) => {
   try {
     const { username, password, plate, vehicleType, parkingId, spotNumber } = req.body;

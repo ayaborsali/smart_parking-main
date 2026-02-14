@@ -171,6 +171,7 @@ const Layout: React.FC<LayoutProps> = ({ onSignOut }) => {
 
   // Items de menu avec permissions par rôle
   const getMenuItems = () => {
+<<<<<<< HEAD
   const allItems = [
 
     // 👇 PARKING (operator voit uniquement parking vide)
@@ -316,6 +317,136 @@ const Layout: React.FC<LayoutProps> = ({ onSignOut }) => {
   );
 };
 
+=======
+    const baseItems = [
+      { 
+        id: 'parking', 
+        label: 'Places de Parking', 
+        icon: MapPin, 
+        category: 'principal',
+        roles: ['admin', 'operator', 'customer',]
+      },
+    ];
+
+    const adminItems = [
+      { 
+        id: 'dashboard', 
+        label: 'Tableau de Bord', 
+        icon: BarChart3, 
+        category: 'principal',
+        roles: ['admin']
+      },
+      { 
+        id: 'sessions', 
+        label: 'Sessions Actives', 
+        icon: Camera, 
+        category: 'principal',
+        roles: ['admin']
+      },
+      { 
+        id: 'payments', 
+        label: 'Paiements', 
+        icon: CreditCard, 
+        category: 'principal',
+        roles: ['admin']
+      },
+      { 
+        id: 'reports', 
+        label: 'Rapports & Stats', 
+        icon: FileText, 
+        category: 'analyse',
+        roles: ['admin','gestionnaire']
+      },
+      { 
+        id: 'ai', 
+        label: 'Intelligence Artificielle', 
+        icon: Brain, 
+        category: 'analyse',
+        roles: ['admin']
+      },
+      { 
+        id: 'users', 
+        label: 'Gestion Utilisateurs', 
+        icon: Users, 
+        category: 'administration',
+        roles: ['admin']
+      },
+      { 
+        id: 'operatorEntry', 
+        label: 'Gestion dentree Opérateurs', 
+        icon: Users, 
+        category: 'gestion ',
+        roles: ['operator']
+      },
+      { 
+        id: 'operatorTicket', 
+        label: 'Gestion de ticket ', 
+        icon: Users, 
+        category: 'gestion ',
+        roles: ['operator']
+      },
+      { 
+        id: 'settings', 
+        label: 'Paramètres Système', 
+        icon: Settings, 
+        category: 'administration',
+        roles: ['admin']
+      },
+      { 
+        id: 'mobile', 
+        label: 'Application Mobile', 
+        icon: Smartphone, 
+        category: 'administration',
+        roles: ['admin']
+      },
+      { 
+        id: 'notifications', 
+        label: 'Centre de Notifications', 
+        icon: Bell, 
+        category: 'administration',
+        roles: ['admin']
+      },
+      {
+  id: 'superadmin/parkings',
+  label: 'Liste des Parkings',
+  icon: Bell,
+  category: 'administration',
+  roles: ['superadmin']
+},
+
+      {
+        id: 'superAdminCreateParking',
+        label: 'Gérer les Parkings',
+        icon: Bell,
+        category: 'administration',
+        roles: ['superadmin']
+},
+    ];
+
+    const customerItems = [
+      {
+        id: 'wallet',
+        label: 'Mon Portefeuille',
+        icon: Wallet,
+        category: 'principal',
+        roles: ['customer']
+      },
+      {
+        id: 'history',
+        label: 'Mon Historique',
+        icon: History,
+        category: 'principal',
+        roles: ['customer','gestionnaire']
+      }
+    ];
+
+    // Fusionner tous les items et filtrer par rôle
+    const allItems = [...baseItems, ...adminItems, ...customerItems];
+    return allItems.filter(item => 
+      item.roles.includes(userData?.role || 'customer')
+    );
+  };
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 
   const handleLogout = () => {
     localStorage.removeItem('token');

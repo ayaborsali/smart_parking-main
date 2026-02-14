@@ -2,9 +2,12 @@
 import { API_CONFIG, buildApiUrl, apiRequest } from '../config/api';
 
 export const apiService = {
+<<<<<<< HEAD
 
 
   
+=======
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
   // Sessions - CORRECTION DES PROBLÈMES DE TEMPS
   async getSessions(): Promise<unknown[]> {
     try {

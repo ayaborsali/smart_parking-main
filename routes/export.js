@@ -1,5 +1,9 @@
+<<<<<<< HEAD
 //Permet au système de fournir des données statistiques en temps réel pour suivre l’activité du parking. == backend
 //Permet à l’utilisateur d’exporter les sessions de parking (PDF, Excel ou CSV) avec des filtres, pour des rapports ou analyses.
+=======
+// Ajouter ces états
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 const [showExportModal, setShowExportModal] = useState(false);
 const [exportFormat, setExportFormat] = useState<'pdf' | 'excel' | 'csv'>('pdf');
 const [exportFilters, setExportFilters] = useState({
@@ -25,6 +29,11 @@ const handleExport = async (): Promise<void> => {
     alert(`Erreur lors de l'export: ${error.message}`);
   }
 };
+<<<<<<< HEAD
+=======
+
+// Remplacer le bouton Export existant par :
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
 <button 
   onClick={() => setShowExportModal(true)}
   className="flex items-center px-4 py-2 text-gray-700 transition-colors border border-gray-300 rounded-lg hover:bg-gray-50"

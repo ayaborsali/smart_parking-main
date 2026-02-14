@@ -1,4 +1,7 @@
+
 // Permet au système de fournir des données statistiques en temps réel pour suivre l’activité du parking. == backend
+
+// routes/sessions.js
 const express = require('express');
 const router = express.Router();
 const ParkingSession = require('../models/ParkingSession');

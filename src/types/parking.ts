@@ -1,11 +1,10 @@
 // types/parking.ts
-//
 export interface ParkingSpace {
   id: string;
   number: string;
   zone: string;
   type: 'voiture' | 'camion' | 'moto';
-  status: 'libre' | 'occupé' | 'réservé' ;
+  status: 'libre' | 'occupé' | 'réservé' | 'hors-service';
   reservation?: {
     plate: string;
     vehicleType: string;
@@ -72,7 +71,11 @@ export interface SpaceStatusHistory {
   spaceNumber: string;
   previousStatus: string;
   newStatus: string;
+<<<<<<< HEAD
   action: 'reservation' |  'in_service' | 'occupation' | 'liberation' | 'reservation_cancelled';
+=======
+  action: 'reservation' | 'out_of_service' | 'in_service' | 'occupation' | 'liberation' | 'reservation_cancelled';
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
   reason: string;
   timestamp: Date;
   changedBy: 'user' | 'system' | 'session';
@@ -130,7 +133,11 @@ export interface ParkingSpace {
   number: string;
   zone: string;
   type: 'voiture' | 'camion' | 'moto';
+<<<<<<< HEAD
   status: 'libre' | 'occupé' | 'réservé' ;
+=======
+  status: 'libre' | 'occupé' | 'réservé' | 'hors-service';
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
   reservation?: {
     plate: string;
     vehicleType: string;

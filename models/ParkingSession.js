@@ -1,6 +1,5 @@
 //Il sert à structurer et stocker toutes les informations d’une session de parking (place, véhicule, opérateur, entrée/sortie, paiement, durée, photos, méthode d’entrée) dans MongoDB pour pouvoir gérer et suivre chaque session via Mongoose.
 
-//ParkingSession = session complète et détaillée, prête pour une vraie application multi-parking avec opérateurs et calculs automatiques.
 const mongoose = require('mongoose');
 
 const parkingSessionSchema = new mongoose.Schema({

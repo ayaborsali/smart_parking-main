@@ -1,4 +1,8 @@
+
 // Ce fichier sert à connecter l’application à MongoDB, réutiliser la connexion, et offrir des fonctions pratiques pour lire, créer ou mettre à jour des documents.
+
+
+// config/mongodb.ts
 import { MongoClient, Db, ObjectId } from 'mongodb';
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';

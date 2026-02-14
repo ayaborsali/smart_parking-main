@@ -1,4 +1,3 @@
-// Composant de gestion des places de parking avec intégration du service de notification
 import React, { useState, useEffect } from 'react';
 import { 
   Plus, 
@@ -375,59 +374,6 @@ const ParkingSpaces: React.FC = () => {
       default: return <Car className="w-4 h-4" />;
     }
   };
-  // Vérifier régulièrement les réservations dépassant le temps
-useEffect(() => {
-  const interval = setInterval(() => {
-    const now = new Date();
-    parkingSpaces.forEach(space => {
-      if (
-        space.status === 'réservé' &&
-        space.reservation &&
-        new Date(space.reservation.expiresAt).getTime() < now.getTime()
-      ) {
-        // ⚠️ Déclencher la notification dépassement temps
-        ParkingNotificationService.createOvertimeNotification(
-          space.number,
-          space.reservation.plate,
-          space.reservation.vehicleType
-        );
-      }
-    });
-  }, 30000); // toutes les 30 secondes
-
-  return () => clearInterval(interval);
-}, [parkingSpaces]);
-
-const createOvertimeNotification: async (spaceNumber: string, plate: string, vehicleType: string): Promise<void> => {
-  try {
-    const now = new Date();
-
-    const notificationData = {
-      type: 'error',
-      title: '⏰ Temps de réservation dépassé',
-      message: `La réservation de la place ${spaceNumber} pour ${plate.toUpperCase()} (${vehicleType}) a dépassé le temps maximal autorisé !`,
-      timestamp: now,
-      read: false,
-      category: 'parking',
-      plate: plate.toUpperCase(),
-      spaceNumber: spaceNumber,
-      vehicleType: vehicleType,
-      actionUrl: '/sessions',
-      metadata: {
-        exceededAt: now,
-        spaceNumber: spaceNumber,
-        vehicleType: vehicleType
-      }
-    };
-
-    await notificationService.createNotification(notificationData);
-
-    console.log('🔔 Notification dépassement temps créée:', { spaceNumber, plate, vehicleType });
-
-  } catch (error) {
-    console.error('❌ Erreur notification dépassement temps:', error);
-  }
-}
 
   const formatTimeRemaining = (expiresAt: Date): string => {
     const now = new Date();

@@ -13,6 +13,7 @@ export default function SuperAdminParkingLayout() {
 
   async function loadParking() {
     try {
+<<<<<<< HEAD
       const token = localStorage.getItem("authToken");
 
       const response = await axios.get(buildApiUrl(`/parkings/${id}`), {
@@ -23,6 +24,10 @@ export default function SuperAdminParkingLayout() {
 
       setParking(response.data.data);
 
+=======
+      const response = await axios.get(buildApiUrl(`/parkings/${id}`));
+      setParking(response.data.data);
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
     } catch (err) {
       console.error("Erreur chargement parking :", err);
     }
@@ -50,8 +55,14 @@ export default function SuperAdminParkingLayout() {
 
         <nav className="flex flex-col gap-1 px-4 mt-4">
 
+<<<<<<< HEAD
           <NavLink
             to=""
+=======
+          {/* Aperçu */}
+          <NavLink 
+            to="" 
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
             end
             className={({ isActive }) =>
               `block px-4 py-3 rounded-lg ${
@@ -62,7 +73,12 @@ export default function SuperAdminParkingLayout() {
             Aperçu du parking
           </NavLink>
 
+<<<<<<< HEAD
           <NavLink
+=======
+          {/* Dashboard */}
+          <NavLink 
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
             to="dashboard"
             className={({ isActive }) =>
               `block px-4 py-3 rounded-lg ${
@@ -73,7 +89,12 @@ export default function SuperAdminParkingLayout() {
             Dashboard
           </NavLink>
 
+<<<<<<< HEAD
           <NavLink
+=======
+          {/* Sessions */}
+          <NavLink 
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
             to="sessions"
             className={({ isActive }) =>
               `block px-4 py-3 rounded-lg ${
@@ -84,7 +105,12 @@ export default function SuperAdminParkingLayout() {
             Sessions
           </NavLink>
 
+<<<<<<< HEAD
           <NavLink
+=======
+          {/* Paiements */}
+          <NavLink 
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
             to="payments"
             className={({ isActive }) =>
               `block px-4 py-3 rounded-lg ${
@@ -95,7 +121,12 @@ export default function SuperAdminParkingLayout() {
             Paiements
           </NavLink>
 
+<<<<<<< HEAD
           <NavLink
+=======
+          {/* Rapports */}
+          <NavLink 
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
             to="reports"
             className={({ isActive }) =>
               `block px-4 py-3 rounded-lg ${
@@ -106,7 +137,12 @@ export default function SuperAdminParkingLayout() {
             Rapports
           </NavLink>
 
+<<<<<<< HEAD
           <NavLink
+=======
+          {/* Paramètres */}
+          <NavLink 
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
             to="settings"
             className={({ isActive }) =>
               `block px-4 py-3 rounded-lg ${
@@ -117,7 +153,12 @@ export default function SuperAdminParkingLayout() {
             Paramètres
           </NavLink>
 
+<<<<<<< HEAD
           <NavLink
+=======
+          {/* Users DU PARKING */}
+          <NavLink 
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
             to="users"
             className={({ isActive }) =>
               `block px-4 py-3 rounded-lg ${
@@ -128,7 +169,12 @@ export default function SuperAdminParkingLayout() {
             Gestion des utilisateurs
           </NavLink>
 
+<<<<<<< HEAD
           <NavLink
+=======
+          {/* IA du parking */}
+          <NavLink 
+>>>>>>> ebb913748dce1becd18dd7d0641c19645ce0c786
             to="ai"
             className={({ isActive }) =>
               `block px-4 py-3 rounded-lg ${

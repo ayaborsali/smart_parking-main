@@ -1,4 +1,4 @@
-//Il sert à structurer et stocker les informations des utilisateurs (nom, email, mot de passe, rôle, statut) dans MongoDB, pour pouvoir gérer l’authentification et les autorisations dans ton projet.
+
 const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema({

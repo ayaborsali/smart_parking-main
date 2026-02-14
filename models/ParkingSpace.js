@@ -15,6 +15,8 @@ const parkingSpaceSchema = new mongoose.Schema({
     ref: "Parking"
   },
 
+
+
   // ---- Numéro de place (ex: A033) ----
   number: {
     type: String,
@@ -38,6 +40,8 @@ const parkingSpaceSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['libre', 'occupé', 'réservé'],
+
+    enum: ['libre', 'occupé', 'réservé', 'hors-service'],
     default: 'libre'
   },
 
@@ -56,7 +60,7 @@ const parkingSpaceSchema = new mongoose.Schema({
   }
 
 }, {
-  timestamps: true
+  timestamps: true  // gère createdAt + updatedAt automatiquement
 });
 
 // ---- Mise à jour automatique du "updatedAt" ----
@@ -66,6 +70,7 @@ parkingSpaceSchema.pre('save', function(next) {
   if (!this.parkingId) {
     this.parkingId = this.parking;
   }
+
 
   this.updatedAt = Date.now();
   next();
